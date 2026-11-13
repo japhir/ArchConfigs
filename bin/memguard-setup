@@ -9,9 +9,16 @@
 #
 # /etc files are COPIED from the repo (as bin/disk-maintenance-setup does):
 # /etc must work when /home is not mounted.
+#
+# Trust boundary: this script and the files it copies live in a tree your user
+# can write, and so can anything running as you (an agent included). Running it
+# with sudo gives that tree root: a drop-in may carry ExecStartPre=. So install
+# shows a diff of every file that would change and asks before copying, and
+# refuses a source that is not a regular file (a symlink could copy a root-only
+# file into a world-readable place). Commit the repo first and read the diff.
 
 set -euo pipefail
-REPO="${REPO:-/home/japhir/ArchConfigs}"
+REPO=$(dirname "$(dirname "$(readlink -f "$0")")")
 declare -A ETC_FILES=(
     ["systemd/zram-generator.conf"]="/etc/systemd/zram-generator.conf"
     ["systemd/sysctl.d/99-zram.conf"]="/etc/sysctl.d/99-zram.conf"
@@ -23,6 +30,11 @@ case "${1:-}" in
     *) echo "usage: $(basename "$0") [--check|--revert]" >&2; exit 2 ;;
 esac
 [[ $mode != check && $EUID -ne 0 ]] && { echo "needs root: sudo $0 $*" >&2; exit 1; }
+if [[ $mode != revert ]]; then
+    for src in "${!ETC_FILES[@]}"; do
+        [[ -f $REPO/$src && ! -L $REPO/$src ]] || { echo "refusing: $REPO/$src is not a regular file" >&2; exit 1; }
+    done
+fi
 
 if [[ $mode == check ]]; then
     rc=0
@@ -52,10 +64,18 @@ if [[ $mode == revert ]]; then
 fi
 
 echo "== 1. package zram-generator =="
-pacman -S --needed --noconfirm zram-generator
+# No --noconfirm and no -y: pacman asks, and installs from the synced database
+# (run pacman -Syu first if it is stale, to avoid a partial upgrade).
+pacman -S --needed zram-generator
 echo "== 2. installing /etc files =="
 for src in "${!ETC_FILES[@]}"; do
-    install -Dm644 "$REPO/$src" "${ETC_FILES[$src]}"; echo "  installed ${ETC_FILES[$src]}"
+    dst="${ETC_FILES[$src]}"
+    if [[ -e $dst ]] && diff -q "$dst" "$REPO/$src" >/dev/null; then echo "  unchanged $dst"; continue; fi
+    echo "--- would install $dst from $REPO/$src:"
+    if [[ -e $dst ]]; then diff -u "$dst" "$REPO/$src" || true; else cat "$REPO/$src"; fi
+    read -r -p "install this file as root? [y/N] " answer </dev/tty
+    [[ $answer == y || $answer == Y ]] || { echo "stopped: nothing further installed" >&2; exit 1; }
+    install -Dm644 "$REPO/$src" "$dst"; echo "  installed $dst"
 done
 echo "== 3. start zram swap, apply sysctl =="
 systemctl daemon-reload
