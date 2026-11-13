@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Run a command in its own memory-limited cgroup so a runaway build is
+# throttled, then killed, before it can take the desktop session down.
+#
+#   memguard cargo build        (or: memguard just test)
+#
+# Quiet on success, no TTY needed, exit code and output pass through.
+# Falls back to a plain run where systemd-run, the user manager, or the
+# memory controller is missing (CI, macOS, containers).
+#
+# Environment (all optional):
+#   MEMGUARD_HIGH   soft ceiling: above it the cgroup is throttled and its pages
+#                   reclaimed (to swap/zram). Default 4G.
+#   MEMGUARD_MAX    hard ceiling: above it the kernel OOM-kills inside the
+#                   cgroup only. Default 5G.
+#   MEMGUARD_SWAP   most swap the cgroup may use. Default 2G.
+#   MEMGUARD=0      disable the guard entirely.
+#
+# Defaults: 15 GiB machine, desktop ~4-5 GiB. Two guarded builds at their hard
+# ceiling take 10 GiB, so they cannot exhaust RAM even together.
+
+[ "${MEMGUARD:-1}" = 0 ] && exec "$@"
+[ $# -gt 0 ] || { echo "usage: memguard CMD [ARGS...]" >&2; exit 2; }
+
+uid=$(id -u)
+ctl=/sys/fs/cgroup/user.slice/user-$uid.slice/user@$uid.service/cgroup.controllers
+if command -v systemd-run >/dev/null 2>&1 \
+   && [ -r "$ctl" ] && grep -qw memory "$ctl" \
+   && [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -S "$XDG_RUNTIME_DIR/systemd/private" -o -S "$XDG_RUNTIME_DIR/bus" ]; then
+    exec systemd-run --user --scope --quiet --collect \
+        -p MemoryHigh="${MEMGUARD_HIGH:-4G}" \
+        -p MemoryMax="${MEMGUARD_MAX:-5G}" \
+        -p MemorySwapMax="${MEMGUARD_SWAP:-2G}" \
+        -- "$@"
+fi
+exec "$@"
