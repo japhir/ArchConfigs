@@ -1,98 +1,91 @@
 #!/usr/bin/env bash
-# Root half of the memory guards (the user half is bin/memguard):
-#   1. zram swap       pacman zram-generator + /etc/systemd/zram-generator.conf + sysctl
+# Guide for the root half of the memory guards (the user half is bin/memguard):
+#   1. zram swap       package zram-generator + two /etc files
 #   2. systemd-oomd    enabled, with ManagedOOM on user@.service
 #
-#   sudo memguard-setup            install / re-apply (idempotent)
-#   sudo memguard-setup --check    report drift, change nothing
-#   sudo memguard-setup --revert   undo
+#   memguard-setup            show each step: done or not, and the command to type
+#   memguard-setup --undo     show the commands that undo it
 #
-# /etc files are COPIED from the repo (as bin/disk-maintenance-setup does):
-# /etc must work when /home is not mounted.
+# This script never runs as root and changes nothing. It prints the commands;
+# you type them. That is on purpose: it lives in a tree your user can write,
+# and so can anything running as you (an agent included), so a script here that
+# copies files as root would hand that tree root. Typing each command, after
+# reading the file it copies, keeps you as the check.
 #
-# Trust boundary: this script and the files it copies live in a tree your user
-# can write, and so can anything running as you (an agent included). Running it
-# with sudo gives that tree root: a drop-in may carry ExecStartPre=. So install
-# shows a diff of every file that would change and asks before copying, and
-# refuses a source that is not a regular file (a symlink could copy a root-only
-# file into a world-readable place). Commit the repo first and read the diff.
+# /etc files are COPIED from the repo, not linked: /etc must work when /home
+# is not mounted.
 
 set -euo pipefail
+[[ $EUID -eq 0 ]] && { echo "run this without sudo: it only prints commands" >&2; exit 1; }
 REPO=$(dirname "$(dirname "$(readlink -f "$0")")")
-declare -A ETC_FILES=(
-    ["systemd/zram-generator.conf"]="/etc/systemd/zram-generator.conf"
-    ["systemd/sysctl.d/99-zram.conf"]="/etc/sysctl.d/99-zram.conf"
-    ["systemd/user@.service.d/10-oomd.conf"]="/etc/systemd/system/user@.service.d/10-oomd.conf"
+# source in the repo -> destination in /etc, in the order to install them
+FILES=(
+    "systemd/zram-generator.conf:/etc/systemd/zram-generator.conf"
+    "systemd/sysctl.d/99-zram.conf:/etc/sysctl.d/99-zram.conf"
+    "systemd/user@.service.d/10-oomd.conf:/etc/systemd/system/user@.service.d/10-oomd.conf"
 )
-mode=install
-case "${1:-}" in
-    --check) mode=check ;; --revert) mode=revert ;; "") ;;
-    *) echo "usage: $(basename "$0") [--check|--revert]" >&2; exit 2 ;;
-esac
-[[ $mode != check && $EUID -ne 0 ]] && { echo "needs root: sudo $0 $*" >&2; exit 1; }
-if [[ $mode != revert ]]; then
-    for src in "${!ETC_FILES[@]}"; do
-        [[ -f $REPO/$src && ! -L $REPO/$src ]] || { echo "refusing: $REPO/$src is not a regular file" >&2; exit 1; }
-    done
-fi
 
-if [[ $mode == check ]]; then
-    rc=0
-    for src in "${!ETC_FILES[@]}"; do
-        dst="${ETC_FILES[$src]}"
-        if [[ ! -e $dst ]]; then echo "  MISSING  $dst"; rc=1
-        elif diff -q "$REPO/$src" "$dst" >/dev/null; then echo "  ok       $dst"
-        else echo "  DRIFTED  $dst"; rc=1; fi
-    done
-    pacman -Q zram-generator || rc=1
-    echo "oomd: $(systemctl is-enabled systemd-oomd) / $(systemctl is-active systemd-oomd)"
-    swapon --show; exit $rc
-fi
-
-if [[ $mode == revert ]]; then
-    echo "== swapoff zram0 and remove config =="
-    swapoff /dev/zram0 2>/dev/null || true
-    systemctl stop systemd-zram-setup@zram0.service 2>/dev/null || true
-    for dst in "${ETC_FILES[@]}"; do echo "  rm $dst"; rm -f "$dst"; done
-    rmdir /etc/systemd/system/user@.service.d 2>/dev/null || true
-    echo "== disabling oomd =="
-    systemctl disable --now systemd-oomd.service systemd-oomd.socket || true
-    systemctl daemon-reload
-    sysctl --system >/dev/null
-    echo "Reverted. sysctl values stay until reboot; package zram-generator was NOT removed (sudo pacman -Rns zram-generator)."
+if [[ ${1:-} == --undo ]]; then
+    cat <<'U'
+Type these to undo (sysctl values stay until reboot):
+  sudo swapoff /dev/zram0
+  sudo systemctl stop systemd-zram-setup@zram0.service
+  sudo rm /etc/systemd/zram-generator.conf /etc/sysctl.d/99-zram.conf
+  sudo rm /etc/systemd/system/user@.service.d/10-oomd.conf
+  sudo systemctl disable --now systemd-oomd.service systemd-oomd.socket
+  sudo systemctl daemon-reload
+  sudo pacman -Rns zram-generator        (optional: remove the package)
+U
     exit 0
+elif [[ -n ${1:-} ]]; then
+    echo "usage: $(basename "$0") [--undo]" >&2; exit 2
 fi
 
-echo "== 1. package zram-generator =="
-# No --noconfirm and no -y: pacman asks, and installs from the synced database
-# (run pacman -Syu first if it is stale, to avoid a partial upgrade).
-pacman -S --needed zram-generator
-echo "== 2. installing /etc files =="
-for src in "${!ETC_FILES[@]}"; do
-    dst="${ETC_FILES[$src]}"
-    if [[ -e $dst ]] && diff -q "$dst" "$REPO/$src" >/dev/null; then echo "  unchanged $dst"; continue; fi
-    echo "--- would install $dst from $REPO/$src:"
-    if [[ -e $dst ]]; then diff -u "$dst" "$REPO/$src" || true; else cat "$REPO/$src"; fi
-    read -r -p "install this file as root? [y/N] " answer </dev/tty
-    [[ $answer == y || $answer == Y ]] || { echo "stopped: nothing further installed" >&2; exit 1; }
-    install -Dm644 "$REPO/$src" "$dst"; echo "  installed $dst"
-done
-echo "== 3. start zram swap, apply sysctl =="
-systemctl daemon-reload
-systemctl restart systemd-zram-setup@zram0.service
-sysctl --system >/dev/null
-echo "== 4. enable systemd-oomd, re-read user@ settings =="
-systemctl enable --now systemd-oomd.service systemd-oomd.socket
-systemctl daemon-reload
-echo "  (user@1000.service picks up ManagedOOM on next login; live now:"
-echo "   sudo systemctl set-property --runtime user@1000.service ManagedOOMMemoryPressure=kill ManagedOOMMemoryPressureLimit=50%)"
-cat <<'V'
+todo=0
+step() { printf '\n== %s ==\n' "$1"; }
+done_() { echo "  done: $1"; }
+type_() { todo=1; echo "  to do: $1"; shift; for c in "$@"; do echo "      $c"; done; }
 
-Verify:
-  swapon --show                      zram0 (prio 100) beside the disk partition (-1)
-  zramctl                            ALGORITHM zstd, DISKSIZE ~7.7G
-  sysctl vm.swappiness vm.page-cluster      180 / 0
-  systemctl is-active systemd-oomd          active
-  oomctl                                    lists user@1000.service with Memory Pressure Limit 50%
-Undo: sudo memguard-setup --revert
+step "1. package zram-generator"
+if pacman -Q zram-generator >/dev/null 2>&1; then done_ "$(pacman -Q zram-generator)"
+else type_ "install it (a full upgrade with it avoids a partial upgrade)" "sudo pacman -Syu zram-generator"; fi
+
+step "2. the three /etc files"
+for pair in "${FILES[@]}"; do
+    src=$REPO/${pair%%:*}; dst=${pair#*:}
+    if [[ ! -f $src || -L $src ]]; then
+        echo "  STOP: $src is not a regular file; do not copy it" >&2; exit 1
+    elif [[ -e $dst ]] && diff -q "$src" "$dst" >/dev/null; then done_ "$dst"
+    elif [[ -e $dst ]]; then
+        type_ "$dst differs from the repo: read the diff, then copy" \
+            "diff -u '$dst' '$src'" "sudo install -Dm644 '$src' '$dst'"
+    else
+        type_ "$dst is missing: read the file, then copy" \
+            "cat '$src'" "sudo install -Dm644 '$src' '$dst'"
+    fi
+done
+
+step "3. start zram swap and apply the sysctl values (after step 2)"
+if swapon --show=NAME --noheadings 2>/dev/null | grep -q zram; then done_ "zram swap is on"
+else type_ "start it" "sudo systemctl daemon-reload" \
+    "sudo systemctl start systemd-zram-setup@zram0.service" "sudo sysctl --system"; fi
+
+step "4. systemd-oomd"
+if [[ $(systemctl is-active systemd-oomd 2>/dev/null) == active ]]; then done_ "systemd-oomd is active"
+else type_ "enable it" "sudo systemctl enable --now systemd-oomd.service systemd-oomd.socket"; fi
+uid=$(id -u)
+if [[ $(systemctl show "user@$uid.service" -p ManagedOOMMemoryPressure --value 2>/dev/null) == kill ]]; then
+    done_ "user@$uid.service is managed by oomd"
+else
+    type_ "user@$uid.service picks up the drop-in at next login; to apply it now" \
+        "sudo systemctl set-property --runtime user@$uid.service ManagedOOMMemoryPressure=kill ManagedOOMMemoryPressureLimit=50%"
+fi
+
+step "verify"
+cat <<'V'
+  swapon --show                           zram0 (prio 100) beside the disk partition (-1)
+  zramctl                                 ALGORITHM zstd
+  sysctl vm.swappiness vm.page-cluster    180 / 0
+  oomctl                                  lists user@<uid>.service, Memory Pressure Limit 50%
 V
+if [[ $todo -eq 0 ]]; then echo; echo "All steps done."; else echo; echo "Run this again after each step: it shows what is left."; exit 1; fi

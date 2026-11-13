@@ -24,11 +24,14 @@ Skip any branch whose worktree shows `locked` in `git worktree list`: another se
 > The ticket's Seams are agreed: test at them without asking.
 > A reviewer you spawn works from `git diff` and `git show` output and leaves the tree as it found it.
 > Wait on a subagent through the harness's completion notification.
+> For each test, say whether you saw it fail on behaviour before the code existed.
 > Your final message is the report: what landed (sha), checks run, and side-findings. The harness hands it back as text; it refuses report files from subagents.
 
 Beside the contract, the spawn prompt carries only the ticket number, the base sha (also `/code-review`'s fixed point), and what parallel agents are touching.
 
 After a subagent returns:
 - Verify: `git -C <worktree> status` clean and a commit exists before merging.
+- **Review with a fresh agent that runs the thing.** The reviewer reads `git diff` and probes the built binary on a copy of the data (empty, malformed and hostile inputs at each new entry point); green tests are the author's view.
+- **One stage per agent** (look, review, implement): hand over by report; a context past ~150k is the cue to split.
 - **Harvest side-findings.** Scan the result for "found / flagged / out of scope / pre-existing" and file each real one now (an issue, or the repo's INBOX): the hand-back is the only place they live. Save a report you will need past this session to the scratchpad.
 - A subagent that died mid-flight on a stale base: restart fresh on current main rather than resume.
