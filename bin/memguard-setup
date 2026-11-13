@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Guide for the root half of the memory guards (the user half is bin/memguard):
-#   1. zram swap       package zram-generator + two /etc files
-#   2. systemd-oomd    enabled, with ManagedOOM on user@.service
+# zram swap: package zram-generator + two /etc files.
+#
+# systemd-oomd is left out on purpose (2026-11-13): it picks its own victim
+# among the session's cgroups, and the largest one was the terminal tab, not a
+# build. See STATE.md.
 #
 #   memguard-setup            show each step: done or not, and the command to type
 #   memguard-setup --undo     show the commands that undo it
@@ -22,7 +25,6 @@ REPO=$(dirname "$(dirname "$(readlink -f "$0")")")
 FILES=(
     "systemd/zram-generator.conf:/etc/systemd/zram-generator.conf"
     "systemd/sysctl.d/99-zram.conf:/etc/sysctl.d/99-zram.conf"
-    "systemd/user@.service.d/10-oomd.conf:/etc/systemd/system/user@.service.d/10-oomd.conf"
 )
 
 if [[ ${1:-} == --undo ]]; then
@@ -31,8 +33,6 @@ Type these to undo (sysctl values stay until reboot):
   sudo swapoff /dev/zram0
   sudo systemctl stop systemd-zram-setup@zram0.service
   sudo rm /etc/systemd/zram-generator.conf /etc/sysctl.d/99-zram.conf
-  sudo rm /etc/systemd/system/user@.service.d/10-oomd.conf
-  sudo systemctl disable --now systemd-oomd.service systemd-oomd.socket
   sudo systemctl daemon-reload
   sudo pacman -Rns zram-generator        (optional: remove the package)
 U
@@ -50,7 +50,7 @@ step "1. package zram-generator"
 if pacman -Q zram-generator >/dev/null 2>&1; then done_ "$(pacman -Q zram-generator)"
 else type_ "install it (a full upgrade with it avoids a partial upgrade)" "sudo pacman -Syu zram-generator"; fi
 
-step "2. the three /etc files"
+step "2. the two /etc files"
 for pair in "${FILES[@]}"; do
     src=$REPO/${pair%%:*}; dst=${pair#*:}
     if [[ ! -f $src || -L $src ]]; then
@@ -67,25 +67,17 @@ done
 
 step "3. start zram swap and apply the sysctl values (after step 2)"
 if swapon --show=NAME --noheadings 2>/dev/null | grep -q zram; then done_ "zram swap is on"
+elif [[ ! -d /usr/lib/modules/$(uname -r)/kernel ]]; then
+    # A pacman -Syu that replaced the kernel removed the running kernel's
+    # modules: zram cannot load, and the start below waits 90 s and fails.
+    type_ "reboot first: the running kernel $(uname -r) has no modules on disk (the kernel was upgraded). zram then starts at boot by itself; run this again after" "systemctl reboot"
 else type_ "start it" "sudo systemctl daemon-reload" \
     "sudo systemctl start systemd-zram-setup@zram0.service" "sudo sysctl --system"; fi
-
-step "4. systemd-oomd"
-if [[ $(systemctl is-active systemd-oomd 2>/dev/null) == active ]]; then done_ "systemd-oomd is active"
-else type_ "enable it" "sudo systemctl enable --now systemd-oomd.service systemd-oomd.socket"; fi
-uid=$(id -u)
-if [[ $(systemctl show "user@$uid.service" -p ManagedOOMMemoryPressure --value 2>/dev/null) == kill ]]; then
-    done_ "user@$uid.service is managed by oomd"
-else
-    type_ "user@$uid.service picks up the drop-in at next login; to apply it now" \
-        "sudo systemctl set-property --runtime user@$uid.service ManagedOOMMemoryPressure=kill ManagedOOMMemoryPressureLimit=50%"
-fi
 
 step "verify"
 cat <<'V'
   swapon --show                           zram0 (prio 100) beside the disk partition (-1)
   zramctl                                 ALGORITHM zstd
   sysctl vm.swappiness vm.page-cluster    180 / 0
-  oomctl                                  lists user@<uid>.service, Memory Pressure Limit 50%
 V
 if [[ $todo -eq 0 ]]; then echo; echo "All steps done."; else echo; echo "Run this again after each step: it shows what is left."; exit 1; fi
