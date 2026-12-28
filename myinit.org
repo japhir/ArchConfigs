@@ -834,7 +834,9 @@ Filter tasks by context (sorted by todo state)
           ;; ("A" agenda*)
           ;; https://protesilaos.com/codelog/2021-12-09-emacs-org-block-agenda/
           ("A" "new block agenda"
-           ((tags-todo "*"
+           ((my/agenda-ask-block #'org-boxes-ask-for-p
+                                 ((org-agenda-overriding-header "Asks for me")))
+            (tags-todo "*"
                        ((org-agenda-skip-function '(org-agenda-skip-if nil '(timestamp)))
                         (org-agenda-skip-function
                          `(org-agenda-skip-entry-if
@@ -845,6 +847,9 @@ Filter tasks by context (sorted by todo state)
                          (concat (my/inbox-line) "Important tasks without a date"))))
             (todo "WAIT"
                    ((org-agenda-overriding-header "\nTasks on hold")))
+            (my/agenda-ask-block #'org-boxes-waiting-p
+                                 ((org-agenda-block-separator nil)
+                                  (org-agenda-overriding-header "\nWaiting")))
             (agenda ""
                     ((org-agenda-block-separator nil)
                      (org-agenda-span 1)
@@ -1144,9 +1149,9 @@ in by noweb, so they run without the rest of the config:
   (advice-add 'org-todo-list :before #'my/org-agenda-files-refresh)
 #+end_src
 *** inbox line
-The =A= agenda opens with the number of undecided items in the inbox, and with
-no such line when there are none. The header of its first block calls this, so
-the count runs once per build (=g= included) and never on redisplay. No line
+The =A= agenda opens with the number of undecided items in the inbox, below the
+asks for me if there are any, and with no such line when there are none. The
+header of the block "Important tasks" calls this, so the count runs once per build (=g= included) and never on redisplay. No line
 always means an empty inbox: a count that fails, or has no package to run it,
 shows a question mark, and the agenda below it is built as usual.
 #+name: inbox-line
@@ -1298,8 +1303,49 @@ state missing from one of them would go unseen, so the tests compare them.
       (should (equal keys (seq-uniq keys)))))
 #+end_src
 *** asks and waiting
+Two blocks of the =A= agenda: "Asks for me" on top, as those are answered
+first, and "Waiting", every other =ASK=, below the =WAIT= items. org-boxes
+decides which is which. Org prints the header of an empty block too; these
+blocks are taken out when they hold nothing. A scheduled ask is left out, like
+any scheduled item in a list of states (=org-agenda-todo-ignore-scheduled=).
+#+name: ask-block
+#+begin_src emacs-lisp
+  (defun my/agenda-ask-block (view)
+    "Add an agenda block of the asks for which VIEW holds, or nothing if none.
+  VIEW is a predicate of org-boxes that takes a name; it gets mine. The block
+  settings give the header. An ask that VIEW fails on, as without the package,
+  is shown, with a question mark in the header."
+    (let* ((title org-agenda-overriding-header)
+           (failed nil)
+           ;; the rule for my partner's tasks would hide asks from both blocks
+           (org-agenda-skip-function-global nil)
+           (org-agenda-skip-function
+            (lambda ()
+              (condition-case err
+                  (unless (funcall view (capitalize my/me))
+                    (org-entry-end-position))
+                (error (message "Asks not sorted: %s" (error-message-string err))
+                       (setq failed t)
+                       nil))))
+           ;; called after the search, so it knows of a failure
+           (org-agenda-overriding-header
+            (lambda ()
+              (propertize (concat title (if failed " ?" "") "\n")
+                          'face 'org-agenda-structure))))
+      (org-todo-list "ASK")
+      ;; org has narrowed the buffer to this block
+      (let ((inhibit-read-only t))
+        (cond ((not (text-property-not-all (point-min) (point-max)
+                                           'org-hd-marker nil))
+               (delete-region (point-min) (point-max)))
+              ((= (point-min) 1)        ; on top: set off from what follows
+               (goto-char (point-max))
+               (insert "\n"))))))
+#+end_src
+
 Tests, again on the =A= agenda as it is defined above:
 #+begin_src emacs-lisp :tangle myinit-tests.el :noweb yes
+  <<ask-block>>
   <<hide-partner-only>>
 
   (defun my/test-block (header)
@@ -1399,7 +1445,9 @@ Tests, again on the =A= agenda as it is defined above:
          (should-not (string-match-p "Asks for me\\|Waiting" (buffer-string)))
          (should (string-match-p "Overdue" (buffer-string)))))))
 
+  (defvar my/org-notes-dir)
   (ert-deftest my/org-boxes/reads-the-files-the-agenda-reads ()
+    (unless (featurep 'org-boxes) (ert-skip "No package in ~/org-boxes"))
     (let* ((dir (file-name-as-directory (make-temp-file "org-boxes" t)))
            (my/org-notes-dir (expand-file-name "notes/" dir)))
       (unwind-protect
@@ -1644,6 +1692,7 @@ is absent.
     :load-path "~/org-boxes"
     :custom
     (org-boxes-folders '("~/org"))
+    (org-boxes-exclude-folders (list my/org-notes-dir)) ; as the agenda does
     ;; capitalised, as person tags are; upcased they give the DONE-<NAME> states
     (org-boxes-persons (mapcar #'capitalize (list my/me my/partner)))
     ;; keep in step with `org-todo-keywords': a state missing here counts as none

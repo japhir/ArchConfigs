@@ -64,6 +64,9 @@ implemented are marked → ADR and listed under "Decided, pending implementation
 - Agendas: =A= block, =n= next, =w= waiting, =j= projects, =I= important, =#= stuck
 - =A= opens with =Inbox: N=, the undecided items; no line when there are none,
   =Inbox: ?= when the count failed (reason in =*Messages*=)
+- =A= lists =ASK= items in two blocks, each absent when empty: "Asks for me"
+  (tagged =Ilja=) above everything, "Waiting" (every other =ASK=) below the
+  =WAIT= items. The person tag on an ask is capitalised; =ilja= counts as no name
 - =r= areas: one block of live projects per area, an area with none flagged
   NEGLECTED; the last block lists live projects whose =CATEGORY= is no area
   (the migration worklist, ADR 0002). On =r= so org's built-in week agenda keeps =a=
