@@ -811,6 +811,7 @@ swyper makes refiling amazing!
 #+end_src
 *** agenda filters
 Filter tasks by context (sorted by todo state)
+#+name: agenda-filters
 #+begin_src emacs-lisp
   (org-agenda-sorting-strategy
         '((agenda habit-down time-up priority-down todo-state-up category-keep)
@@ -1129,6 +1130,94 @@ in by noweb, so they run without the rest of the config:
   (my/org-agenda-files-refresh)
   (advice-add 'org-agenda :before #'my/org-agenda-files-refresh)
   (advice-add 'org-todo-list :before #'my/org-agenda-files-refresh)
+#+end_src
+*** inbox line
+Tests of the =A= agenda as it is defined above, on a throwaway folder; they
+need the package in =~/org-boxes= and are skipped without it:
+#+begin_src emacs-lisp :tangle myinit-tests.el :noweb yes
+  (require 'org-agenda)
+  (add-to-list 'load-path "~/org-boxes")
+  (require 'org-boxes nil t)
+
+  (defvar my/test-agenda-filters
+    '(
+      <<agenda-filters>>
+      )
+    "The settings under \"agenda filters\", as (VARIABLE FORM) pairs.")
+
+  (defun my/test-block-agenda (inbox then)
+    "Build the A agenda on a folder whose inbox holds INBOX, then call THEN.
+  THEN runs in the agenda buffer, with the folder as its argument."
+    (unless (featurep 'org-boxes) (ert-skip "No package in ~/org-boxes"))
+    (let* ((dir (make-temp-file "inbox-line" t))
+           (todo (expand-file-name "todo.org" dir))
+           (org-boxes-folders (list dir))
+           (org-agenda-files (list todo))
+           (org-agenda-custom-commands
+            (eval (cadr (assq 'org-agenda-custom-commands my/test-agenda-filters))
+                  t)))
+      (unwind-protect
+          (progn
+            (write-region "* TODO [#A] Water the ferns\n" nil todo)
+            (write-region (concat "#+filetags: :inbox:\n" inbox) nil
+                          (expand-file-name "inbox.org" dir))
+            (org-agenda nil "A")
+            (with-current-buffer org-agenda-buffer-name
+              (funcall then dir)))
+        (when (get-file-buffer todo) (kill-buffer (get-file-buffer todo)))
+        (delete-directory dir t))))
+
+  (defun my/test-agenda-top ()
+    "The first three lines of the current buffer."
+    (seq-take (split-string (buffer-substring-no-properties
+                             (point-min) (point-max))
+                            "\n")
+              3))
+
+  (ert-deftest my/inbox-line/shows-the-count-on-top ()
+    (my/test-block-agenda
+     "* Seed catalogue\n* Call the plumber\n* TODO Decided already\n"
+     (lambda (_)
+       (should (equal (my/test-agenda-top)
+                      '("Inbox: 2" "" "Important tasks without a date")))
+       (should (string-match-p "Water the ferns" (buffer-string))))))
+
+  (ert-deftest my/inbox-line/is-absent-at-zero ()
+    (my/test-block-agenda
+     "* TODO Decided already\n"
+     (lambda (_)
+       (should (equal (car (my/test-agenda-top))
+                      "Important tasks without a date"))
+       (should (string-match-p "Water the ferns" (buffer-string))))))
+
+  (ert-deftest my/inbox-line/counts-once-per-build-and-again-on-redo ()
+    (let* ((calls 0)
+           (count (lambda (&rest _) (setq calls (1+ calls)))))
+      (unwind-protect
+          (progn
+            (advice-add 'org-boxes-inbox-count :before count)
+            (my/test-block-agenda
+             "* Seed catalogue\n"
+             (lambda (dir)
+               (should (= calls 1))
+               (write-region "* Call the plumber\n" nil
+                             (expand-file-name "inbox.org" dir) t)
+               (org-agenda-redo)
+               (should (= calls 2))
+               (should (equal (car (my/test-agenda-top)) "Inbox: 2")))))
+        (advice-remove 'org-boxes-inbox-count count))))
+
+  (ert-deftest my/inbox-line/a-failed-count-leaves-the-agenda-whole ()
+    (dolist (fail (list (lambda () (error "Folder is locked"))
+                        nil))           ; nil: the package is not there
+      (cl-letf (((symbol-function 'org-boxes-inbox-count) fail))
+        (my/test-block-agenda
+         "* Seed catalogue\n"
+         (lambda (_)
+           (should (equal (my/test-agenda-top)
+                          '("Inbox: ?" "" "Important tasks without a date")))
+           (should (string-match-p "Water the ferns" (buffer-string)))
+           (should (string-match-p "Overdue" (buffer-string))))))))
 #+end_src
 *** shared tasks: hide what is Line's alone
 In the shared folder a task tagged =line= and not =ilja= is hers; it is skipped
