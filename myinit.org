@@ -1175,12 +1175,20 @@ need the package in =~/org-boxes= and are skipped without it:
       )
     "The settings under \"agenda filters\", as (VARIABLE FORM) pairs.")
 
-  (defun my/test-block-agenda (inbox then)
+  (defun my/test-block-agenda (inbox then &optional items)
     "Build the A agenda on a folder whose inbox holds INBOX, then call THEN.
-  THEN runs in the agenda buffer, with the folder as its argument."
+  THEN runs in the agenda buffer, with the folder as its argument. ITEMS is
+  text for the one agenda file. The folder counts as shared, and `my/me' is
+  robin, `my/partner' sam."
     (unless (featurep 'org-boxes) (ert-skip "No package in ~/org-boxes"))
     (let* ((dir (make-temp-file "inbox-line" t))
            (todo (expand-file-name "todo.org" dir))
+           (my/me "robin")
+           (my/partner "sam")
+           (my/shared-dir dir)
+           (org-todo-keywords (my/test-setting 'org-todo-keywords))
+           (org-agenda-skip-function-global #'my/agenda-skip-partner-only)
+           (org-boxes-persons (my/test-setting 'org-boxes-persons))
            (org-boxes-folders (list dir))
            (org-agenda-files (list todo))
            (org-agenda-custom-commands
@@ -1188,7 +1196,7 @@ need the package in =~/org-boxes= and are skipped without it:
                   t)))
       (unwind-protect
           (progn
-            (write-region "* TODO [#A] Water the ferns\n" nil todo)
+            (write-region (concat "* TODO [#A] Water the ferns\n" items) nil todo)
             (write-region (concat "#+filetags: :inbox:\n" inbox) nil
                           (expand-file-name "inbox.org" dir))
             (org-agenda nil "A")
@@ -1289,11 +1297,131 @@ state missing from one of them would go unseen, so the tests compare them.
       (should-not (memq nil keys))
       (should (equal keys (seq-uniq keys)))))
 #+end_src
+*** asks and waiting
+Tests, again on the =A= agenda as it is defined above:
+#+begin_src emacs-lisp :tangle myinit-tests.el :noweb yes
+  <<hide-partner-only>>
+
+  (defun my/test-block (header)
+    "The items under HEADER in the current agenda, or `absent' without HEADER."
+    (save-excursion
+      (goto-char (point-min))
+      (if (not (re-search-forward (format "^%s\n" (regexp-quote header)) nil t))
+          'absent
+        (let (items)
+          (while (looking-at " +todo: +\\(.*?\\)\\(?: +:.*:\\)?\n")
+            (push (match-string-no-properties 1) items)
+            (goto-char (match-end 0)))
+          (nreverse items)))))
+
+  (ert-deftest my/asks/each-shows-under-whose-move-it-is ()
+    (my/test-block-agenda
+     ""
+     (lambda (_)
+       (should (equal (my/test-agenda-top)
+                      (list "Asks for me" (nth 1 (my/test-agenda-top)) "")))
+       (should (equal (my/test-block "Asks for me") '("ASK Prune the hedge?")))
+       (should (equal (my/test-block "Waiting")
+                      '("ASK Which paint?" "ASK Carpenter, a price")))
+       (should (equal (my/test-block "Tasks on hold") '("WAIT Parcel"))))
+     (concat "* ASK Prune the hedge? :Robin:\n* ASK Which paint? :Sam:\n"
+             "* ASK Carpenter, a price\n* WAIT Parcel\n")))
+
+  (ert-deftest my/asks/one-list-can-be-there-without-the-other ()
+    (my/test-block-agenda
+     ""
+     (lambda (_)
+       (should (equal (my/test-block "Asks for me") '("ASK Prune the hedge?")))
+       (should (eq (my/test-block "Waiting") 'absent)))
+     "* ASK Prune the hedge? :Robin:\n")
+    (my/test-block-agenda
+     ""
+     (lambda (_)
+       (should (eq (my/test-block "Asks for me") 'absent))
+       (should (equal (car (my/test-agenda-top)) "Important tasks without a date"))
+       (should (equal (my/test-block "Waiting") '("ASK Carpenter, a price"))))
+     "* ASK Carpenter, a price\n"))
+
+  (ert-deftest my/asks/the-inbox-line-follows-the-asks-for-me ()
+    (my/test-block-agenda
+     "* Seed catalogue\n"
+     (lambda (_)
+       (should (string-match-p
+                "Prune the hedge\\?.*\n\nInbox: 1\n\nImportant" (buffer-string))))
+     "* ASK Prune the hedge? :Robin:\n"))
+
+  (ert-deftest my/asks/without-any-the-agenda-is-as-it-was-before-them ()
+    (my/test-block-agenda
+     "* Seed catalogue\n"
+     (lambda (dir)
+       (let ((now (buffer-substring-no-properties (point-min) (point-max)))
+             (org-todo-keywords
+              (list (remove "ASK(a!/!)" (car org-todo-keywords))))
+             (org-agenda-custom-commands
+              (mapcar (pcase-lambda (`(,key ,name ,blocks))
+                        (list key name
+                              (seq-remove (lambda (block)
+                                            (eq (car block) 'my/agenda-ask-block))
+                                          blocks)))
+                      (list (assoc "A" org-agenda-custom-commands)))))
+         (should (string-match-p "WAIT Parcel" now))
+         (should (string-match-p "Gutters" now))
+         (should-not (string-match-p "Dentist" now)) ; hidden: my partner's
+         (kill-buffer (get-file-buffer (expand-file-name "todo.org" dir)))
+         (org-agenda nil "A")
+         (should (equal now (buffer-substring-no-properties
+                             (point-min) (point-max))))))
+     (concat "* WAIT Parcel\n* TODO [#A] Dentist :sam:\n* NEXT Shed :robin:\n"
+             "* TODO Gutters\nDEADLINE: <2026-01-05 Mon>\n")))
+
+  (ert-deftest my/asks/the-rule-that-hides-my-partners-tasks-hides-no-ask ()
+    (my/test-block-agenda
+     ""
+     (lambda (_)
+       (should (equal (my/test-block "Asks for me") '("ASK Passed back to me")))
+       (should (equal (my/test-block "Waiting") '("ASK In the lowercase tag"))))
+     (concat "* ASK In the lowercase tag :sam:\n"
+             "* TODO Garden :sam:\n** ASK Passed back to me :Robin:\n")))
+
+  (ert-deftest my/asks/what-cannot-be-judged-is-shown-with-a-question-mark ()
+    (cl-letf (((symbol-function 'org-boxes-ask-for-p) nil) ; no package
+              ((symbol-function 'org-boxes-waiting-p) nil))
+      (my/test-block-agenda
+       ""
+       (lambda (_)
+         (should (equal (my/test-block "Asks for me ?") '("ASK Which paint?")))
+         (should (equal (my/test-block "Waiting ?") '("ASK Which paint?")))
+         (should (string-match-p "Overdue" (buffer-string))))
+       "* ASK Which paint? :Sam:\n")
+      (my/test-block-agenda
+       ""
+       (lambda (_)
+         (should-not (string-match-p "Asks for me\\|Waiting" (buffer-string)))
+         (should (string-match-p "Overdue" (buffer-string)))))))
+
+  (ert-deftest my/org-boxes/reads-the-files-the-agenda-reads ()
+    (let* ((dir (file-name-as-directory (make-temp-file "org-boxes" t)))
+           (my/org-notes-dir (expand-file-name "notes/" dir)))
+      (unwind-protect
+          (progn
+            (dolist (f '("todo.org" "sub/work.org" "notes/idea.org"
+                         "notes/daily/monday.org"))
+              (make-directory (file-name-directory (expand-file-name f dir)) t)
+              (write-region "" nil (expand-file-name f dir)))
+            (let ((org-boxes-folders (list dir))
+                  (org-boxes-exclude-folders
+                   (my/test-setting 'org-boxes-exclude-folders)))
+              (should (equal (sort (org-boxes--files) #'string<)
+                             (sort (my/org-files-under dir my/org-notes-dir)
+                                   #'string<)))))
+        (delete-directory dir t))))
+#+end_src
 *** shared tasks: hide what is Line's alone
 In the shared folder a task tagged =line= and not =ilja= is hers; it is skipped
 in every agenda through =org-agenda-skip-function-global= (set under
 "org-agenda" above), except the =S= view, which binds the global skip to nil.
 Untagged shared tasks are for either of us and stay visible.
+#+name: hide-partner-only
 #+begin_src emacs-lisp
   (defun my/agenda-skip-partner-only ()
     "Skip entries in the shared folder tagged for my partner and not for me."
