@@ -1278,6 +1278,25 @@ need the package in =~/org-boxes= and are skipped without it:
            (should (string-match-p "Overdue" (buffer-string))))))))
 #+end_src
 *** less garbage collection during the A agenda
+Emacs frees memory each time a program has used up =gc-cons-threshold= bytes, and
+stops working while it does. Building =A= uses enough for that to happen many
+times over, so the threshold is higher for the length of one build; Emacs then
+cleans up about once, at the end. The binding goes around the whole build: as a
+setting of the =A= command it would end after each block, and Emacs would clean up
+there. It also ends when the build fails. The rest of the time the value from
+[[*reset gc-cons-threshold][reset gc-cons-threshold]] holds, as a high one makes for rare but long pauses.
+#+name: agenda-gc
+#+begin_src emacs-lisp
+  (defun my/agenda-less-gc (build name series)
+    "Call BUILD, `org-agenda-run-series', with NAME and SERIES.
+  For the A agenda, let it use 256 MB before garbage is collected."
+    (let ((gc-cons-threshold (if (equal name "new block agenda") ; "A"
+                                 (* 256 1024 1024)
+                               gc-cons-threshold)))
+      (funcall build name series)))
+  (advice-add 'org-agenda-run-series :around #'my/agenda-less-gc)
+#+end_src
+
 Tests, that it is raised once per build of =A= and always put back:
 #+begin_src emacs-lisp :tangle myinit-tests.el :noweb yes
   <<agenda-gc>>
