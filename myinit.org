@@ -842,9 +842,7 @@ Filter tasks by context (sorted by todo state)
                          `(org-agenda-skip-entry-if
                            'notregexp ,(format "\\[#%s\\]" (char-to-string org-priority-highest))))
                         (org-agenda-block-separator nil)
-                        ;; a form, so it is evaluated anew at each build
-                        (org-agenda-overriding-header
-                         (concat (my/inbox-line) "Important tasks without a date"))))
+                        (org-agenda-overriding-header "Important tasks without a date")))
             (todo "WAIT"
                    ((org-agenda-overriding-header "\nTasks on hold")))
             (my/agenda-ask-block #'org-boxes-waiting-p
@@ -890,7 +888,9 @@ Filter tasks by context (sorted by todo state)
                      (org-agenda-entry-types '(:deadline :scheduled))
                      (org-scheduled-past-days 999)
                      (org-deadline-past-days 999)
-                     (org-deadline-warning-days 0)))))
+                     (org-deadline-warning-days 0)))
+            ;; last here, but it writes on top; see "inbox line"
+            (my/agenda-inbox-line nil)))
           ("n" "Next Actions" todo "NEXT")
           ("w" "Waiting" todo "WAIT")
           ;; ("s" "Someday/Maybe" todo "SOME")
@@ -1150,11 +1150,14 @@ in by noweb, so they run without the rest of the config:
   (advice-add 'org-todo-list :before #'my/org-agenda-files-refresh)
 #+end_src
 *** inbox line
-The =A= agenda opens with the number of undecided items in the inbox, below the
-asks for me if there are any, and with no such line when there are none. The
-header of the block "Important tasks" calls this, so the count runs once per build (=g= included) and never on redisplay. No line
-always means an empty inbox: a count that fails, or has no package to run it,
-shows a question mark, and the agenda below it is built as usual.
+The =A= agenda opens with the number of undecided items in the inbox, above
+every block, and with no such line when there are none. It is written by the
+last "block" of =A=, so the count runs once per build (=g= included) and never on
+redisplay. It comes last because the blocks look at where they stand: org puts a
+separator above any block but the first, and "Asks for me" sets itself off from
+what follows only when it is on top. No line always means an empty inbox: a
+count that fails, or has no package to run it, shows a question mark, and the
+agenda below it is built as usual.
 #+name: inbox-line
 #+begin_src emacs-lisp
   (defun my/inbox-line ()
@@ -1165,6 +1168,17 @@ shows a question mark, and the agenda below it is built as usual.
           (if (zerop count) "" (format "Inbox: %d\n\n" count)))
       (error (message "Inbox count failed: %s" (error-message-string err))
              "Inbox: ?\n\n")))
+
+  (defun my/agenda-inbox-line (_match)
+    "Write the inbox line above the blocks built so far.
+  For the end of a block agenda in `org-agenda-custom-commands'."
+    (widen)                               ; org has narrowed to the last block
+    (goto-char (point-min))
+    (let ((inhibit-read-only t))
+      ;; with the properties of the header below it: its face, and the kind of
+      ;; agenda, which org reads off the first line
+      (insert (apply #'propertize (my/inbox-line)
+                     (text-properties-at (point))))))
 #+end_src
 
 Tests of the =A= agenda as it is defined above, on a throwaway folder; they
@@ -1304,8 +1318,8 @@ state missing from one of them would go unseen, so the tests compare them.
       (should (equal keys (seq-uniq keys)))))
 #+end_src
 *** asks and waiting
-Two blocks of the =A= agenda: "Asks for me" on top, as those are answered
-first, and "Waiting", every other =ASK=, below the =WAIT= items. org-boxes
+Two blocks of the =A= agenda: "Asks for me" above the other blocks, as those are
+answered first, and "Waiting", every other =ASK=, below the =WAIT= items. org-boxes
 decides which is which. Org prints the header of an empty block too; these
 blocks are taken out when they hold nothing. A scheduled ask is left out, like
 any scheduled item in a list of states (=org-agenda-todo-ignore-scheduled=).
@@ -1339,7 +1353,7 @@ any scheduled item in a list of states (=org-agenda-todo-ignore-scheduled=).
         (cond ((not (text-property-not-all (point-min) (point-max)
                                            'org-hd-marker nil))
                (delete-region (point-min) (point-max)))
-              ((= (point-min) 1)        ; on top: set off from what follows
+              ((= (point-min) 1)        ; first block: set off from what follows
                (goto-char (point-max))
                (insert "\n"))))))
 #+end_src
