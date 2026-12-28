@@ -1527,12 +1527,14 @@ Untagged shared tasks are for either of us and stay visible.
 #+begin_src emacs-lisp
   (defun my/agenda-skip-partner-only ()
     "Skip entries in the shared folder tagged for my partner and not for me."
-    (when (and buffer-file-name
-               (file-in-directory-p buffer-file-name my/shared-dir))
-      (let ((tags (org-get-tags)))
-        (when (and (member my/partner tags)
-                   (not (member my/me tags)))
-          (or (outline-next-heading) (point-max))))))
+    ;; Tags first: org calls this for every task and every dated item, once per
+    ;; day shown, and the folder check reads the disk each time.
+    (let ((tags (org-get-tags)))
+      (when (and (member my/partner tags)
+                 (not (member my/me tags))
+                 buffer-file-name
+                 (file-in-directory-p buffer-file-name my/shared-dir))
+        (or (outline-next-heading) (point-max)))))
 
   (defun my/shared-org-files ()
     "The org files in the shared folder, for `org-refile-targets'."
