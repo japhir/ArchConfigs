@@ -138,8 +138,8 @@ BLOCKS and PARTS are lists of (NAME SECONDS CALLS)."
     (if noninteractive (princ text)
       (with-current-buffer (get-buffer-create "*agenda timing*")
         (erase-buffer)
-        (insert text)
-        (pop-to-buffer (current-buffer))))
+        (insert text))
+      (pop-to-buffer "*agenda timing*"))
     nil))
 
 ;;;; A generated folder, and an Emacs for each commit
