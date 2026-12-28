@@ -1345,6 +1345,23 @@ https://gist.github.com/jethrokuan/d6f80caaec7f49dedffac7c4fe41d132
 #+begin_src emacs-lisp
   )
 #+end_src
+** org-boxes
+My own package from =~/org-boxes=, the one place that defines the GTD views; it
+reads no org file until a count is asked for, and is skipped where that folder
+is absent.
+#+begin_src emacs-lisp
+  (use-package org-boxes
+    :if (file-exists-p "~/org-boxes/org-boxes.el")
+    :ensure nil
+    :load-path "~/org-boxes"
+    :custom
+    (org-boxes-folders '("~/org"))
+    ;; capitalised, as person tags are; upcased they give the DONE-<NAME> states
+    (org-boxes-persons (mapcar #'capitalize (list my/me my/partner)))
+    ;; keep in step with `org-todo-keywords': a state missing here counts as none
+    (org-boxes-open-states '("TODO" "NEXT" "ASK" "WAIT" "TICK" "SOME"))
+    (org-boxes-done-states '("DONE" "CANC")))
+#+end_src
 ** org-modern
 #+begin_src emacs-lisp
   (use-package org-modern
