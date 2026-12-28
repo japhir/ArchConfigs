@@ -6,6 +6,10 @@
 
 input=$(cat)
 
+# Hand wow the rate limits in this JSON: it writes ~/.claude/log/usage.json, the
+# reading `wow usage` and the usage gate hook check. Silent; skipped without wow.
+printf '%s' "$input" | wow usage feed 2>/dev/null || true
+
 # Model indicator (e.g. "Opus 5.5")
 model_name=$(printf '%s' "$input" | jq -r '.model.display_name // empty')
 model=""
