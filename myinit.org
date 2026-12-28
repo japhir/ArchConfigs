@@ -1578,6 +1578,18 @@ Tests of that rule, on a shared folder and one beside it:
                        "Below theirs, mine" "Of us both" "Capitalised")))
       ;; a tag of the whole file counts too
       (should-not (my/test-partner-rule t "#+filetags: :sam:\n* TODO Theirs\n"))))
+
+  (ert-deftest my/partner-rule/reads-no-disk-for-an-item-without-that-tag ()
+    (let* ((calls 0)
+           (count (lambda (&rest _) (setq calls (1+ calls)))))
+      (unwind-protect
+          (progn
+            (advice-add 'file-in-directory-p :before count)
+            (my/test-partner-rule t "* TODO Untagged\n* TODO Mine :robin:\n")
+            (should (= calls 0))
+            (my/test-partner-rule t "* TODO Theirs :sam:\n")
+            (should (= calls 1)))
+        (advice-remove 'file-in-directory-p count))))
 #+end_src
 *** meals and groceries (eetsysteem)
 Weekly shopping list and recipes, shared with Line. The code is its own
