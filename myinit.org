@@ -1277,6 +1277,49 @@ need the package in =~/org-boxes= and are skipped without it:
            (should (string-match-p "Water the ferns" (buffer-string)))
            (should (string-match-p "Overdue" (buffer-string))))))))
 #+end_src
+*** less garbage collection during the A agenda
+Tests, that it is raised once per build of =A= and always put back:
+#+begin_src emacs-lisp :tangle myinit-tests.el :noweb yes
+  <<agenda-gc>>
+
+  (defun my/test-gc-thresholds (build)
+    "The values `gc-cons-threshold' takes while BUILD runs, errors ignored."
+    (let* (values
+           ;; Emacs reports the end of one `let' twice
+           (watch (lambda (_ new &rest _)
+                    (unless (eql new (car values)) (push new values)))))
+      (unwind-protect
+          (progn (add-variable-watcher 'gc-cons-threshold watch)
+                 (ignore-errors (funcall build)))
+        (remove-variable-watcher 'gc-cons-threshold watch))
+      (nreverse values)))
+
+  (ert-deftest my/agenda-gc/is-rarer-for-the-length-of-a-build-of-A ()
+    (let* ((high (* 256 1024 1024))
+           (usual gc-cons-threshold)
+           (check (lambda (build)
+                    (let ((values (my/test-gc-thresholds build)))
+                      (should (equal (car values) high))
+                      (should (equal (car (last values)) usual))
+                      ;; org's parser goes higher still for a moment; what
+                      ;; counts is that it is not put back between two blocks
+                      (should (seq-every-p (lambda (v) (>= v high))
+                                           (butlast values))))))
+           (open (lambda () (org-agenda nil "A"))))
+      (my/test-block-agenda
+       ""
+       (lambda (_)
+         (funcall check open)
+         (funcall check #'org-agenda-redo)
+         ;; a build that fails halfway
+         (cl-letf (((symbol-function 'org-agenda-list)
+                    (lambda (&rest _) (interactive) (error "Broken"))))
+           (should-error (funcall open))
+           (funcall check open))
+         ;; another block agenda
+         (should-not (memql high (my/test-gc-thresholds
+                                  (lambda () (org-agenda nil "I")))))))))
+#+end_src
 *** tests of the TODO states
 The states stand in three lists: "TODO states", the faces, and org-boxes. A
 state missing from one of them would go unseen, so the tests compare them.
