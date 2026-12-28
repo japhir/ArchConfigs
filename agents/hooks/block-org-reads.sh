@@ -58,7 +58,8 @@ case "$TOOL" in
       done < "$ALLOW"
     fi
     MENTIONS=0
-    printf '%s' "$REST" | grep -qE "(~|\\\$HOME|$HOME)/org(/|\b|$)" && MENTIONS=1
+    # ~/org as a whole path component: ~/org-boxes and ~/org.bak are siblings.
+    printf '%s' "$REST" | grep -qE "(~|\\\$HOME|$HOME)/org(/|[^A-Za-z0-9._-]|$)" && MENTIONS=1
     under_org "$(canon "${CWD:-/}")" && MENTIONS=1
     [ "$MENTIONS" = 1 ] || exit 0
     # Counting greps only print numbers.
