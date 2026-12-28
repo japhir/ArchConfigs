@@ -48,3 +48,6 @@ agents/.skill-lock.json
 eetsysteem.el
 eetsysteem-tests.el
 myinit-tests.el
+
+.trash
+wow.json
