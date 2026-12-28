@@ -951,7 +951,7 @@ Filter tasks by context (sorted by todo state)
 #+begin_src emacs-lisp
   (org-tags-exclude-from-inheritance '("prj" "area"))  ;; area: see `my/gtd-areas'
   (org-stuck-projects '("+prj-TODO={^DONE}/-CANC-SOME"  ;; see "j" for TODO={^DONE}
-                        ("NEXT" "WAIT" "TICK") ()))  ;;  "SOME"
+                        ("NEXT" "ASK" "WAIT" "TICK") ()))  ;;  "SOME"
   (org-hierarchical-todo-statistics nil) ;; look for not-done tasks recursively
   ;; (org-provide-todo-statistics '(("NEXT", "TICK") ("CANC", "SOME", "DONE", "WAIT")))
 #+end_src
