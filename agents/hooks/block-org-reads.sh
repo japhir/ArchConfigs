@@ -2,13 +2,20 @@
 # PreToolUse on Read|Grep|Bash: ~/org holds private GTD/journal data.
 # Metadata (ls, wc, file, grep -c, Glob) is fine; contents only for the files
 # listed in org-read-allowlist.txt (paths relative to ~/org, one per line).
-# Read/Grep are checked deterministically; Bash is a best-effort guardrail
-# (a determined `python -c open(...)` gets through), not a proof.
+# Read/Grep are checked deterministically. Bash is a best-effort guardrail, not
+# a proof: org-bash-reads.py splits the line into its commands and refuses one
+# that is given a path in the folder, or text that names it, unless it is known
+# to print none of the contents (a commit message, a note, a search pattern).
+# What still gets through: a line that never names the folder, such as a script
+# that reads it, code that puts the path together from parts, a variable set
+# before the line, or a search from a folder above it; a reader the list there
+# lacks (tac, nl, vim, file -f); and a file copied or linked out by an earlier command.
 
 INPUT=$(cat)
 TOOL=$(echo "$INPUT" | jq -r '.tool_name')
 ORG="$HOME/org"
-ALLOW="$(dirname "$(readlink -f "$0")")/org-read-allowlist.txt"
+HERE="$(dirname "$(readlink -f "$0")")"
+ALLOW="$HERE/org-read-allowlist.txt"
 
 deny() {
   jq -n --arg why "$1" '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"deny",
@@ -47,26 +54,15 @@ case "$TOOL" in
     under_org "$P" && ! allowed "$P" && deny "Content grep in $P blocked."
     ;;
   Bash)
-    CMD=$(echo "$INPUT" | jq -r '.tool_input.command // empty')
-    CWD=$(echo "$INPUT" | jq -r '.cwd // empty')
-    # Strip allowlisted paths, then look for any remaining mention of ~/org.
-    REST="$CMD"
-    if [ -f "$ALLOW" ]; then
-      while IFS= read -r rel; do
-        [ -z "$rel" ] && continue
-        for pre in "$ORG" '~/org' '$HOME/org'; do REST=${REST//"$pre/$rel"/}; done
-      done < "$ALLOW"
-    fi
-    MENTIONS=0
-    # ~/org as a whole path component: ~/org-boxes and ~/org.bak are siblings.
-    printf '%s' "$REST" | grep -qE "(~|\\\$HOME|$HOME)/org(/|[^A-Za-z0-9._-]|$)" && MENTIONS=1
-    under_org "$(canon "${CWD:-/}")" && MENTIONS=1
-    [ "$MENTIONS" = 1 ] || exit 0
-    # Counting greps only print numbers.
-    READERS=$(printf '%s' "$REST" | sed -E 's/grep +-[a-zA-Z]*c[a-zA-Z]*//g')
-    if printf '%s' "$READERS" | grep -qE '(^|[^a-zA-Z_-])(cat|head|tail|less|more|bat|sed|awk|rg|grep|emacs|emacsclient|python3?|perl|jq|strings|xxd|od|cp|rsync|tar|zip|base64|git|diff|sort|uniq|cut|tr)([^a-zA-Z_-]|$)'; then
-      deny "Bash command reads inside ~/org."
-    fi
+    VERDICT=$(printf '%s' "$INPUT" | python3 -I "$HERE/org-bash-reads.py" "$ORG" "$ALLOW" 2>/dev/null)
+    case "$VERDICT" in
+      allow) ;;
+      'deny '*) deny "Bash command blocked: ${VERDICT#deny }" ;;
+      *) # No answer (no python3, a crash): refuse whatever may name the folder.
+        case "$(echo "$INPUT" | jq -r '.tool_input.command, .cwd')" in
+          *org*) deny "Bash command blocked: org-bash-reads.py gave no answer." ;;
+        esac ;;
+    esac
     ;;
 esac
 exit 0
