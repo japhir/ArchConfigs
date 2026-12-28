@@ -1539,6 +1539,46 @@ Untagged shared tasks are for either of us and stay visible.
     (when (file-directory-p my/shared-dir)
       (directory-files my/shared-dir t "\\`[^.].*\\.org\\'")))
 #+end_src
+
+Tests of that rule, on a shared folder and one beside it:
+#+begin_src emacs-lisp :tangle myinit-tests.el :noweb yes
+  (defun my/test-partner-rule (shared-p items)
+    "The headings among ITEMS that the rule leaves in the agenda.
+  They stand in a file in the shared folder, or beside it without SHARED-P."
+    (let* ((dir (make-temp-file "partner-rule" t))
+           (my/me "robin")
+           (my/partner "sam")
+           (my/shared-dir (file-name-as-directory (expand-file-name "both" dir)))
+           (file (expand-file-name (if shared-p "both/todo.org" "todo.org") dir))
+           shown)
+      (unwind-protect
+          (progn
+            (make-directory my/shared-dir)
+            (write-region items nil file)
+            (with-current-buffer (find-file-noselect file)
+              (org-map-entries
+               (lambda ()
+                 (unless (save-excursion (my/agenda-skip-partner-only))
+                   (push (org-get-heading t t t t) shown))))
+              (kill-buffer))
+            (nreverse shown))
+        (delete-directory dir t))))
+
+  (ert-deftest my/partner-rule/hides-only-what-is-my-partners-alone ()
+    (let ((items (concat "* TODO Untagged\n* TODO Mine :robin:\n"
+                         "* TODO Theirs :sam:\n** TODO Below theirs\n"
+                         "** TODO Below theirs, mine :robin:\n"
+                         "* TODO Of us both :robin:sam:\n"
+                         "* TODO Capitalised :Sam:\n")))
+      (should (equal (my/test-partner-rule t items)
+                     '("Untagged" "Mine" "Below theirs, mine" "Of us both"
+                       "Capitalised")))
+      (should (equal (my/test-partner-rule nil items)
+                     '("Untagged" "Mine" "Theirs" "Below theirs"
+                       "Below theirs, mine" "Of us both" "Capitalised")))
+      ;; a tag of the whole file counts too
+      (should-not (my/test-partner-rule t "#+filetags: :sam:\n* TODO Theirs\n"))))
+#+end_src
 *** meals and groceries (eetsysteem)
 Weekly shopping list and recipes, shared with Line. The code is its own
 literate file, [[file:eetsysteem.org]], so it can be tested in batch and shared;
