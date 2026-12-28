@@ -50,6 +50,7 @@ Executable scripts deployed to `~/bin/`. Notable ones:
 - `handle_monitor_connect.sh` — hotplug display management
 - `block_distractions` / `unblock_distractions` — host-file based site blocking
 - `emacs-popup` — launch floating Emacs frame
+- `org-unlock` — ask the password, mount the encrypted org folder, start Nextcloud
 - `checkbatnotify.sh` — battery notification daemon
 
 ## Config format notes

@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Unlock the org folder and start Nextcloud: ask the password, mount the
+# gocryptfs folder ~/.org on ~/org, start nextcloud.service (systemd/user).
+#
+#   org-unlock     from a terminal: gocryptfs asks the password there
+#                  from a key binding: a zenity window asks, notifications answer
+#
+# Safe to run again: when the folder is already unlocked it only starts sync.
+# Sync never starts unless the folder is a gocryptfs mount; the unit checks
+# that once more itself.
+
+set -euo pipefail
+
+org=$HOME/org
+mount_unit=$(systemd-escape --path --suffix=mount "$org")
+
+say() {
+    echo "org-unlock: $1"
+    [[ -t 0 ]] || notify-send "org-unlock" "$1" || true
+}
+die() { say "$1" >&2; exit 1; }
+unlocked() { findmnt --noheadings --types fuse.gocryptfs --mountpoint "$org" >/dev/null; }
+active() { systemctl --user is-active --quiet "$1"; }
+
+# A client started from the launcher would swallow the unit's start: Nextcloud
+# runs once per user, and a second one hands over to the first and exits.
+stray=no
+if ! active nextcloud.service && pgrep -u "$UID" -x nextcloud >/dev/null; then stray=yes; fi
+
+if unlocked; then
+    say "already unlocked"
+else
+    ask=()
+    [[ -t 0 ]] || ask=(-extpass zenity -extpass=--password "-extpass=--title=Unlock org")
+    rc=0
+    gocryptfs "${ask[@]}" "$HOME/.org" "$org" || rc=$?
+    case $rc in
+        0)  ;;
+        10) die "not unlocked, sync not started: $org is not empty while locked" ;;
+        12) die "not unlocked, sync not started: wrong password" ;;
+        *)  die "not unlocked, sync not started: gocryptfs exit $rc" ;;
+    esac
+    unlocked || die "sync not started: gocryptfs is done but $org is not mounted"
+    say "unlocked"
+fi
+
+[[ $stray == no ]] || die "Nextcloud was already running by itself; quit it from the tray, then run org-unlock again"
+active graphical-session.target || die "sync not started: no desktop session; run org-unlock again inside niri"
+
+# The user manager learns of the mount a moment after gocryptfs returns.
+for _ in {1..20}; do
+    active "$mount_unit" && break
+    sleep 0.25
+done
+active "$mount_unit" || die "sync not started: systemd does not see $mount_unit"
+
+systemctl --user start nextcloud.service ||
+    die "sync did not start; see: systemctl --user status nextcloud.service"
+sleep 1  # a client that gives up at once has left by now
+active nextcloud.service ||
+    die "Nextcloud stopped right away; see: systemctl --user status nextcloud.service"
+say "sync is running"
