@@ -947,6 +947,7 @@ Filter tasks by context (sorted by todo state)
           ("pf" "Frans" tags-todo "Frans")))
 #+end_src
 *** stuck projects
+#+name: stuck-projects
 #+begin_src emacs-lisp
   (org-tags-exclude-from-inheritance '("prj" "area"))  ;; area: see `my/gtd-areas'
   (org-stuck-projects '("+prj-TODO={^DONE}/-CANC-SOME"  ;; see "j" for TODO={^DONE}
@@ -1463,6 +1464,59 @@ Tests, again on the =A= agenda as it is defined above:
                              (sort (my/org-files-under dir my/org-notes-dir)
                                    #'string<)))))
         (delete-directory dir t))))
+#+end_src
+*** tests of stuck projects
+The list of stuck projects, as "stuck projects" sets it, on a throwaway folder:
+#+begin_src emacs-lisp :tangle myinit-tests.el :noweb yes
+  (defvar my/test-stuck-settings
+    '(
+      <<stuck-projects>>
+      )
+    "The settings under \"stuck projects\", as (VARIABLE FORM) pairs.")
+
+  (defun my/test-stuck (items)
+    "The headings on the list of stuck projects of one file holding ITEMS."
+    (let* ((dir (make-temp-file "stuck" t))
+           (todo (expand-file-name "todo.org" dir))
+           (my/me "robin")
+           (my/partner "sam")
+           (org-todo-keywords (my/test-setting 'org-todo-keywords))
+           (org-tags-exclude-from-inheritance
+            (eval (cadr (assq 'org-tags-exclude-from-inheritance
+                              my/test-stuck-settings))
+                  t))
+           (org-stuck-projects
+            (eval (cadr (assq 'org-stuck-projects my/test-stuck-settings)) t))
+           (org-agenda-files (list todo))
+           (org-agenda-skip-function-global nil)
+           found)
+      (unwind-protect
+          (progn
+            (write-region items nil todo)
+            (org-agenda-list-stuck-projects)
+            (with-current-buffer org-agenda-buffer-name
+              (goto-char (point-min))
+              (while (re-search-forward "^ +todo: +\\(.*?\\)\\(?: +:.*:\\)?$"
+                                        nil t)
+                (push (match-string-no-properties 1) found)))
+            (nreverse found))
+        (when (get-file-buffer todo) (kill-buffer (get-file-buffer todo)))
+        (delete-directory dir t))))
+
+  (ert-deftest my/stuck/a-project-with-only-an-ask-is-not-stuck ()
+    (should (equal (my/test-stuck
+                    (concat "* Pond :prj:\n** ASK Which liner?\n"
+                            "* Attic :prj:\n** DONE Sweep\n"))
+                   '("Attic"))))
+
+  (ert-deftest my/stuck/next-wait-and-tick-unstick-a-project-todo-does-not ()
+    (should (equal (my/test-stuck
+                    (concat "* Shed :prj:\n** NEXT Sand the door\n"
+                            "* Parcel :prj:\n** WAIT Delivery\n"
+                            "* Taxes :prj:\n** TICK Look again\n"
+                            "* Hedge :prj:\n** TODO Buy shears\n"
+                            "* Cellar :prj:\n"))
+                   '("Hedge" "Cellar"))))
 #+end_src
 *** shared tasks: hide what is Line's alone
 In the shared folder a task tagged =line= and not =ilja= is hers; it is skipped
