@@ -1389,13 +1389,20 @@ Tests, again on the =A= agenda as it is defined above:
        (should (equal (my/test-block "Waiting") '("ASK Carpenter, a price"))))
      "* ASK Carpenter, a price\n"))
 
-  (ert-deftest my/asks/the-inbox-line-follows-the-asks-for-me ()
-    (my/test-block-agenda
-     "* Seed catalogue\n"
-     (lambda (_)
-       (should (string-match-p
-                "Prune the hedge\\?.*\n\nInbox: 1\n\nImportant" (buffer-string))))
-     "* ASK Prune the hedge? :Robin:\n"))
+  (ert-deftest my/asks/the-inbox-line-stands-above-the-asks-for-me ()
+    (let ((then (lambda (first)
+                  (lambda (_)
+                    (should (string-match-p
+                             (concat "\\`" first "Asks for me\n.*Prune the hedge\\?.*"
+                                     "\n\nImportant tasks without a date\n")
+                             (buffer-string)))
+                    ;; org reads the kind of agenda off the first line
+                    (should (eq (get-text-property 1 'org-agenda-type) 'todo)))))
+          (ask "* ASK Prune the hedge? :Robin:\n"))
+      (my/test-block-agenda "* Seed catalogue\n" (funcall then "Inbox: 1\n\n") ask)
+      (my/test-block-agenda "" (funcall then "") ask)
+      (cl-letf (((symbol-function 'org-boxes-inbox-count) nil))
+        (my/test-block-agenda "" (funcall then "Inbox: \\?\n\n") ask))))
 
   (ert-deftest my/asks/without-any-the-agenda-is-as-it-was-before-them ()
     (my/test-block-agenda
