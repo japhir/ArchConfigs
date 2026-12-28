@@ -132,13 +132,21 @@
     "command": "bash \"$HOME/.claude/hooks/statusline.sh\""
   },
   "enabledPlugins": {
-    "mattpocock-skills@mattpocock": true
+    "mattpocock-skills@mattpocock": true,
+    "wow@wow": true,
+    "wow-guards@wow": true
   },
   "extraKnownMarketplaces": {
     "mattpocock": {
       "source": {
         "source": "github",
         "repo": "mattpocock/skills"
+      }
+    },
+    "wow": {
+      "source": {
+        "source": "github",
+        "repo": "FwdFaster/wow"
       }
     }
   },
