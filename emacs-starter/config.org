@@ -383,7 +383,10 @@ I park this?" months later.
                       (my/todo-done :background ,bg-green-subtle   :foreground ,fg-main :weight bold)
                       (my/todo-canc :background ,bg-inactive       :foreground ,fg-dim  :weight bold
                                     :strike-through t)))
-        (face-spec-set (car spec) `((,c ,@(cdr spec))) 'face-defface-spec))))
+        (face-spec-set (car spec) `((,c ,@(cdr spec))) 'face-defface-spec))
+      ;; the text after a done keyword, in a file and in the agenda
+      (dolist (face '(org-headline-done org-agenda-done))
+        (face-spec-set face `((,c :foreground ,fg-dim))))))
 
   (my/set-todo-faces)
   (add-hook 'modus-themes-after-load-theme-hook #'my/set-todo-faces)
@@ -409,6 +412,11 @@ active Modus theme's palette: once here, after the theme has loaded, and
 again each time =<f9>= switches, so the blocks match the dark theme instead
 of leaving light-theme blocks on a black background. =face-spec-set= is used rather than =custom-set-faces= so
 the colours never end up saved into =custom.el=.
+
+The text of a finished or cancelled task turns grey, in the file and in the
+agenda, so what is still open stands out. Modus colours that text green
+itself, and a theme wins over a face's default; that is why those two faces
+are set without =face-defface-spec=, which places them above the theme.
 
 org-modern does not read =org-todo-keyword-faces=, only its own
 =org-modern-todo-faces=, so the same alist is handed to it in the
