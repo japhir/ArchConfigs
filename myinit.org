@@ -153,6 +153,7 @@ The shared org system with Line (ADR 0005–0007) derives everything personal
 from two names: the =DONE-<NAME>= keyword, the assignee tag and the
 =CREATED_BY= property. Same block as in =emacs-starter/config.org=, names
 swapped.
+#+name: who-is-who
 #+begin_src emacs-lisp
   (defvar my/me "ilja"
     "My name, lowercase. Used as tag, in DONE-<NAME> and CREATED_BY.")
@@ -355,6 +356,7 @@ circadian's. =face-spec-set= rather than =custom-set-faces= keeps the colours
 out of =custom.el=. Lifted from =emacs-starter/config.org= with two changes:
 =enable-theme-functions= instead of the Modus hook (which a plain =load-theme=
 does not run), and =:inherit fixed-pitch= in place of a hardcoded font.
+#+name: todo-faces
 #+begin_src emacs-lisp
   (defface my/todo-todo nil "The TODO keyword: a parked action." :group 'org-faces)
   (defface my/todo-next nil "The NEXT keyword." :group 'org-faces)
@@ -987,6 +989,7 @@ customize capture templates
        "* %?\n %i\n %a" :add-created t)))
  #+end_src
 *** TODO states
+#+name: todo-states
 #+begin_src emacs-lisp
   (org-todo-keywords
    `((sequence "TODO(t)" "NEXT(n)" "WAIT(w!/!)" "TICK(k)" "SOME(s!/!)" "|"
@@ -1239,6 +1242,46 @@ need the package in =~/org-boxes= and are skipped without it:
            (should (string-match-p "Water the ferns" (buffer-string)))
            (should (string-match-p "Overdue" (buffer-string))))))))
 #+end_src
+*** tests of the TODO states
+The states stand in three lists: "TODO states", the faces, and org-boxes. A
+state missing from one of them would go unseen, so the tests compare them.
+#+begin_src emacs-lisp :tangle myinit-tests.el :noweb yes
+  <<who-is-who>>
+  <<todo-faces>>
+
+  (defvar my/test-settings
+    '(
+      <<todo-states>>
+      <<org-boxes-setup>>
+      )
+    "The settings under \"TODO states\", and the `use-package' form of org-boxes.")
+
+  (defun my/test-setting (variable)
+    "The value this file gives VARIABLE, of org or of org-boxes."
+    (eval (cadr (or (assq variable my/test-settings)
+                    (assq variable (assq 'use-package my/test-settings))))
+          t))
+
+  (defun my/test-states ()
+    "The open and the closed states of `org-todo-keywords', as two lists."
+    (let ((states (mapcar (lambda (k) (replace-regexp-in-string "(.*" "" k))
+                          (cdar (my/test-setting 'org-todo-keywords)))))
+      (list (seq-take-while (lambda (s) (not (equal s "|"))) states)
+            (cdr (member "|" states)))))
+
+  (ert-deftest my/states/org-and-org-boxes-know-the-same-open-ones ()
+    (should (equal (car (my/test-states))
+                   (my/test-setting 'org-boxes-open-states))))
+
+  (ert-deftest my/states/each-has-a-face-and-a-key-of-its-own ()
+    (dolist (state (apply #'append (my/test-states)))
+      (should (facep (cdr (assoc state my/todo-faces)))))
+    (let ((keys (mapcar (lambda (k) (and (string-match "(\\(.\\)" k)
+                                         (match-string 1 k)))
+                        (remove "|" (cdar (my/test-setting 'org-todo-keywords))))))
+      (should-not (memq nil keys))
+      (should (equal keys (seq-uniq keys)))))
+#+end_src
 *** shared tasks: hide what is Line's alone
 In the shared folder a task tagged =line= and not =ilja= is hers; it is skipped
 in every agenda through =org-agenda-skip-function-global= (set under
@@ -1458,6 +1501,7 @@ https://gist.github.com/jethrokuan/d6f80caaec7f49dedffac7c4fe41d132
 My own package from =~/org-boxes=, the one place that defines the GTD views; it
 reads no org file until a count is asked for, and is skipped where that folder
 is absent.
+#+name: org-boxes-setup
 #+begin_src emacs-lisp
   (use-package org-boxes
     :if (file-exists-p "~/org-boxes/org-boxes.el")
