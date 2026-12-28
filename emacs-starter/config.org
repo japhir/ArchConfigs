@@ -490,8 +490,8 @@ The agenda reads every org file in both folders. In the shared folder, tasks
 tagged only for my partner are hidden from my day view; the "everyone" view
 shows them.
 
-- =C-c d=: my day. Today's scheduled items and deadlines (and habits), then
-  every =NEXT=, then every =WAIT=.
+- =C-c d=: my day. Today's scheduled items and deadlines, then today's
+  habits, then every =NEXT=, then every =WAIT=.
 - =C-c a A=: the same, including my partner's tasks.
 
 Two deliberate choices. First, a =NEXT= that carries a =SCHEDULED= date stays
@@ -503,6 +503,12 @@ that actually exist are agenda files, and the list is recomputed before every
 agenda call. So before the sync client has created a folder, or if a name in
 "where our files live" is wrong, the agenda still opens, with a warning at
 startup saying which folder is missing, instead of failing on every command.
+
+Org sorts habits to the end of a day by itself, so the "Habits" block is that
+end of "Today" with its own line and header drawn above it. It is not a
+separate agenda, because =f= and =b= (next and previous day) move only the
+agenda the cursor is in: with two of them, today's tasks and the habits would
+end up on different days. On a day without habits there is no header.
 #+begin_src emacs-lisp
   (defun my/existing-org-dirs ()
     "The shared and personal folders that exist on disk right now."
@@ -543,9 +549,32 @@ startup saying which folder is missing, instead of failing on every command.
       (todo "WAIT" ((org-agenda-overriding-header "Waiting for")
                     (org-agenda-skip-function ',skip)))))
 
+  (defun my/agenda-habits-header ()
+    "Draw a block line and a \"Habits\" header above the first habit.
+  The new lines take the text properties of the \"Today\" header, the first
+  line of the buffer, so every agenda key works on them as it does there."
+    (when-let* ((habit (text-property-not-all (point-min) (point-max)
+                                              'org-habit-p nil))
+                (inhibit-read-only t))
+      (save-excursion
+        (goto-char habit)
+        (insert (apply #'propertize
+                       (concat "\n"
+                               (make-string (window-max-chars-per-line)
+                                            org-agenda-block-separator)
+                               "\nHabits\n")
+                       (text-properties-at (point-min)))))))
+
+  (defvar my/agenda-settings
+    '((org-agenda-finalize-hook
+       (cons #'my/agenda-habits-header org-agenda-finalize-hook)))
+    "Settings for the day views only; other agendas keep their habits inline.")
+
   (setq org-agenda-custom-commands
-        `(("d" "My day" ,(my/agenda-blocks 'my/agenda-skip-partner-only))
-          ("A" "Everyone's day" ,(my/agenda-blocks nil))))
+        `(("d" "My day" ,(my/agenda-blocks 'my/agenda-skip-partner-only)
+           ,my/agenda-settings)
+          ("A" "Everyone's day" ,(my/agenda-blocks nil)
+           ,my/agenda-settings)))
 
   (defun my/agenda-day ()
     "Show my day."
@@ -557,7 +586,8 @@ startup saying which folder is missing, instead of failing on every command.
 
 ** habits
 Recurring tasks with =:STYLE: habit= show a consistency graph in the agenda,
-the feature we liked in organice.
+the feature we liked in organice. The day views show them under their own
+"Habits" header.
 #+begin_src emacs-lisp
   (use-package org-habit
     :ensure nil

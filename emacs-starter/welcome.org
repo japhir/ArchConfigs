@@ -128,11 +128,11 @@ These three keys are the daily loop.
 - =C-c c= :: *capture*: write a new task without leaving what you are doing.
   Press =t= for your own inbox or =s= for our shared inbox, type the task,
   press =C-c C-c= to file it (or =C-c C-k= to throw it away).
-- =C-c d= :: *your day*: today's scheduled tasks and deadlines, then all
-  =NEXT= actions, then everything you are waiting on. =q= closes it. Inside
-  the agenda: =t= changes the state of the task under the point, =Enter=
-  jumps to it in its file, =r= refreshes, =f= / =b= move a day forward or
-  back. =C-c a= shows the other views; =A= there is everyone's day.
+- =C-c d= :: *your day*: today's scheduled tasks and deadlines, then today's
+  habits, then all =NEXT= actions, then everything you are waiting on. =q=
+  closes it. Inside the agenda: =t= changes the state of the task under the
+  point, =Enter= jumps to it in its file, =r= refreshes, =f= / =b= move a day
+  forward or back. =C-c a= shows the other views; =A= there is everyone's day.
 - =C-c C-w= :: *refile*: move the heading under the point to another place.
   Type part of a file or heading name, pick, =Enter=. This is how the inbox
   gets emptied into the real lists.
@@ -179,7 +179,8 @@ Two people, two phones, two computers, one folder of org files.
   =CREATED_BY=, for the "who added this again?" moments. A task made by hand
   gets its stamp the moment it first gets a todo keyword; =C-c t= adds one to
   anything that still lacks it.
-- Habits (=:STYLE: habit=) draw a consistency graph in the agenda.
+- Habits (=:STYLE: habit=) have their own block in the agenda, each with a
+  consistency graph.
 - The phones and this Emacs read and write the same files. If something
   looks stale, wait a moment for the sync client; the buffer reloads by
   itself.
