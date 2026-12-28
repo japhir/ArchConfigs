@@ -916,6 +916,7 @@ Filter tasks by context (sorted by todo state)
           ("gt" "Teams" tags-todo "@teams")
           ("gc" "Computer" tags-todo "@computer")
           ("gB" "Phone" tags-todo "@phone")
+          ("gm" "meeting" tags-todo "meeting")
           ("gM" "e-mail" tags-todo "@email")
           ("gb" "Bank" tags-todo "@bank")
           ("gg" "Research" tags-todo "research")
@@ -1090,7 +1091,6 @@ curated list on top of it.
 
 Tests, tangled to their own file so startup never loads them; the helper comes
 in by noweb, so they run without the rest of the config:
-          ("gm" "meeting" tags-todo "meeting")
 #+begin_src sh :tangle no
   emacs --batch -l org --eval '(org-babel-tangle-file "myinit.org" nil "emacs-lisp")' \
     -l myinit-tests.el -f ert-run-tests-batch-and-exit
