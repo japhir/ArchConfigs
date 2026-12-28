@@ -40,6 +40,7 @@ In `systemd/user/`, symlinked to `~/.config/systemd/user/`:
 | `mbsync@.service` / `.timer` | Email sync |
 | `orggcalsync.service` / `.timer` | Google Calendar → org sync |
 | `clipcat.service` | Clipboard manager |
+| `nextcloud.service` | Nextcloud client, active only while the org folder is unlocked; started by `bin/org-unlock` |
 
 ## Personal scripts (`bin/`)
 

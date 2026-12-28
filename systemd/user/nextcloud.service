@@ -1,0 +1,24 @@
+[Unit]
+Description=Nextcloud client, only while the org folder is unlocked
+# The client syncs the decrypted folder. Run while it is locked, it could read
+# "everything deleted", so BindsTo + After: active only while the mount is.
+BindsTo=home-japhir-org.mount
+After=home-japhir-org.mount graphical-session.target
+PartOf=graphical-session.target
+
+[Install]
+# Unverified: that systemd acts on this for a mount made outside systemd.
+# bin/org-unlock starts the unit itself and does not need it.
+WantedBy=home-japhir-org.mount
+
+[Service]
+# Guards, any failure stops the start: the folder is a gocryptfs mount, that
+# mount answers (a dead one stays listed), and there is a desktop to draw on.
+ExecStartPre=/usr/bin/findmnt --noheadings --types fuse.gocryptfs --mountpoint %h/org
+ExecStartPre=/usr/bin/test -d %h/org/.
+ExecStartPre=/usr/bin/systemctl --user is-active --quiet graphical-session.target
+ExecStart=/usr/bin/nextcloud --background
+# No Restart=: a client quit by hand stays off until the next org-unlock.
+Type=simple
+# The mount is already gone when BindsTo stops the client, so do not linger.
+TimeoutStopSec=5
