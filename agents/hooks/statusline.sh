@@ -1,6 +1,6 @@
 #!/bin/bash
 # Claude Code statusline: [model] Ctx:NN% (in:Xk out:Yk), coloured by usage
-# (green < 50%, yellow < 80%, red above).
+# (green < 50%, yellow < 80%, red above), then wow's counts in a marked repo.
 # Reads the stdin JSON Claude Code feeds statusLine commands.
 # https://code.claude.com/docs/en/statusline
 
@@ -43,5 +43,12 @@ if [ -n "$used" ]; then
 else
     parts+=("Ctx:–% (in:$tok_in_fmt out:$tok_out_fmt)")
 fi
+
+# wow's counts for the repo this session is in (inbox · ask · waiting · later);
+# wow prints nothing outside a marked repo, so the part is left out there.
+cwd=$(printf '%s' "$input" | jq -r '.workspace.current_dir // empty')
+counts=""
+[ -n "$cwd" ] && counts=$(wow counts "$cwd" 2>/dev/null)
+[ -n "$counts" ] && parts+=("$counts")
 
 printf '%s' "${parts[*]}"
