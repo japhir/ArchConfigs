@@ -28,7 +28,7 @@ implemented are marked → ADR and listed under "Decided, pending implementation
 - Non-actionable: trash / =TICK= / =SOME= / reference→org-roam
 
 ** Organize
-- TODO states: =TODO → NEXT → WAIT → TICK → SOME | DONE-ILJA DONE-LINE DONE CANC= (ADR 0001, 0005)
+- TODO states: =TODO → NEXT → ASK → WAIT → TICK → SOME | DONE-ILJA DONE-LINE DONE CANC= (ADR 0001, 0005)
   - =TODO= = parked project action; =NEXT= = the one actionable now (exactly one per project)
   - =d= = =DONE-ILJA=, =D= = =DONE-LINE=, =f= = plain =DONE=; the shared keyword
     set, identical on Line's Emacs and both phones. Personal files get
