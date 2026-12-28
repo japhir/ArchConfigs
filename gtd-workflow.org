@@ -62,6 +62,8 @@ implemented are marked → ADR and listed under "Decided, pending implementation
   engine — empty =inbox.org= + =mobin.org=, sweep stray tasks out of
   =notes/daily/=, pick the day's =NEXT=s. Light; never duplicates the weekly.
 - Agendas: =A= block, =n= next, =w= waiting, =j= projects, =I= important, =#= stuck
+- =A= opens with =Inbox: N=, the undecided items; no line when there are none,
+  =Inbox: ?= when the count failed (reason in =*Messages*=)
 - =r= areas: one block of live projects per area, an area with none flagged
   NEGLECTED; the last block lists live projects whose =CATEGORY= is no area
   (the migration worklist, ADR 0002). On =r= so org's built-in week agenda keeps =a=

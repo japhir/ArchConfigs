@@ -835,7 +835,9 @@ Filter tasks by context (sorted by todo state)
                          `(org-agenda-skip-entry-if
                            'notregexp ,(format "\\[#%s\\]" (char-to-string org-priority-highest))))
                         (org-agenda-block-separator nil)
-                        (org-agenda-overriding-header "Important tasks without a date")))
+                        ;; a form, so it is evaluated anew at each build
+                        (org-agenda-overriding-header
+                         (concat (my/inbox-line) "Important tasks without a date"))))
             (todo "WAIT"
                    ((org-agenda-overriding-header "\nTasks on hold")))
             (agenda ""
@@ -1132,12 +1134,30 @@ in by noweb, so they run without the rest of the config:
   (advice-add 'org-todo-list :before #'my/org-agenda-files-refresh)
 #+end_src
 *** inbox line
+The =A= agenda opens with the number of undecided items in the inbox, and with
+no such line when there are none. The header of its first block calls this, so
+the count runs once per build (=g= included) and never on redisplay. No line
+always means an empty inbox: a count that fails, or has no package to run it,
+shows a question mark, and the agenda below it is built as usual.
+#+name: inbox-line
+#+begin_src emacs-lisp
+  (defun my/inbox-line ()
+    "The inbox count as a line and a blank one, or \"\" when the inbox is empty.
+  Never signals an error, which would leave the agenda unbuilt."
+    (condition-case err
+        (let ((count (org-boxes-inbox-count)))
+          (if (zerop count) "" (format "Inbox: %d\n\n" count)))
+      (error (message "Inbox count failed: %s" (error-message-string err))
+             "Inbox: ?\n\n")))
+#+end_src
+
 Tests of the =A= agenda as it is defined above, on a throwaway folder; they
 need the package in =~/org-boxes= and are skipped without it:
 #+begin_src emacs-lisp :tangle myinit-tests.el :noweb yes
   (require 'org-agenda)
   (add-to-list 'load-path "~/org-boxes")
   (require 'org-boxes nil t)
+  <<inbox-line>>
 
   (defvar my/test-agenda-filters
     '(
