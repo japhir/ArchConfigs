@@ -3,7 +3,7 @@
 "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
 <head>
-<!-- 2026-10-06 Tue 19:58 -->
+<!-- 2026-12-28 Mon 17:49 -->
 <meta http-equiv="Content-Type" content="text/html;charset=utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Emacs &amp; org-mode cheatsheet</title>
@@ -193,6 +193,15 @@
     { background-color: #ffff00; color: #000000; font-weight: bold; }
   .org-svg { }
 </style>
+<style>@media print {
+#content { columns: 2; font-size: 85%; }
+.title { column-span: all; }
+.outline-2 { break-inside: avoid; }
+h2 { font-size: 1.2em; margin: .7em 0 .3em; }
+p { margin: .4em 0; }
+td, th { padding: .15em .4em; }
+code { white-space: nowrap; }
+}</style>
 </head>
 <body>
 <div id="content" class="content">
@@ -201,9 +210,54 @@
 <code>C-x</code> = hold Ctrl, press x. <code>M-x</code> = hold Alt, press x. <code>C-x C-s</code> = two strokes.
 <b><code>C-g</code> cancels anything.</b> Pause after <code>C-c</code> or <code>C-x</code> for a list of what comes next.
 </p>
-<div id="outline-container-org55eef1d" class="outline-2">
-<h2 id="org55eef1d">Editing</h2>
-<div class="outline-text-2" id="text-org55eef1d">
+<div id="outline-container-orgf744568" class="outline-2">
+<h2 id="orgf744568">Put a date or tags on a line</h2>
+<div class="outline-text-2" id="text-orgf744568">
+<p>
+With the cursor on the line of the task:
+</p>
+
+<table border="2" cellspacing="0" cellpadding="6" rules="groups" frame="hsides">
+
+
+<colgroup>
+<col  class="org-left" />
+
+<col  class="org-left" />
+</colgroup>
+<thead>
+<tr>
+<th scope="col" class="org-left">Key</th>
+<th scope="col" class="org-left">Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="org-left"><code>C-c C-s</code></td>
+<td class="org-left">the day to do it (schedule)</td>
+</tr>
+
+<tr>
+<td class="org-left"><code>C-c C-d</code></td>
+<td class="org-left">the day it must be finished (deadline)</td>
+</tr>
+
+<tr>
+<td class="org-left"><code>C-c C-q</code></td>
+<td class="org-left">tags, whose task: <code>l</code> me, <code>i</code> partner</td>
+</tr>
+</tbody>
+</table>
+
+<p>
+Picking the date: click the day in the calendar, or type <code>+1</code> (tomorrow) or <code>+7</code>
+(in a week) and <code>Enter</code>.
+</p>
+</div>
+</div>
+<div id="outline-container-org5595c11" class="outline-2">
+<h2 id="org5595c11">Editing</h2>
+<div class="outline-text-2" id="text-org5595c11">
 <table border="2" cellspacing="0" cellpadding="6" rules="groups" frame="hsides">
 
 
@@ -272,9 +326,9 @@
 </table>
 </div>
 </div>
-<div id="outline-container-orgd1296c2" class="outline-2">
-<h2 id="orgd1296c2">Files and commands</h2>
-<div class="outline-text-2" id="text-orgd1296c2">
+<div id="outline-container-orgb53f3d6" class="outline-2">
+<h2 id="orgb53f3d6">Files and commands</h2>
+<div class="outline-text-2" id="text-orgb53f3d6">
 <table border="2" cellspacing="0" cellpadding="6" rules="groups" frame="hsides">
 
 
@@ -338,9 +392,9 @@
 </table>
 </div>
 </div>
-<div id="outline-container-orgd01487f" class="outline-2">
-<h2 id="orgd01487f">Org</h2>
-<div class="outline-text-2" id="text-orgd01487f">
+<div id="outline-container-org4082572" class="outline-2">
+<h2 id="org4082572">Org</h2>
+<div class="outline-text-2" id="text-org4082572">
 <table border="2" cellspacing="0" cellpadding="6" rules="groups" frame="hsides">
 
 
@@ -372,21 +426,6 @@
 </tr>
 
 <tr>
-<td class="org-left"><code>C-c C-q</code></td>
-<td class="org-left">tags (<code>l</code> me, <code>i</code> partner)</td>
-</tr>
-
-<tr>
-<td class="org-left"><code>C-c C-s</code></td>
-<td class="org-left">schedule</td>
-</tr>
-
-<tr>
-<td class="org-left"><code>C-c C-d</code></td>
-<td class="org-left">deadline</td>
-</tr>
-
-<tr>
 <td class="org-left"><code>C-c C-c</code></td>
 <td class="org-left">tick checkbox / finish note / "do it"</td>
 </tr>
@@ -414,9 +453,9 @@
 </table>
 </div>
 </div>
-<div id="outline-container-org5105595" class="outline-2">
-<h2 id="org5105595">Daily loop</h2>
-<div class="outline-text-2" id="text-org5105595">
+<div id="outline-container-org5ff893e" class="outline-2">
+<h2 id="org5ff893e">Daily loop</h2>
+<div class="outline-text-2" id="text-org5ff893e">
 <table border="2" cellspacing="0" cellpadding="6" rules="groups" frame="hsides">
 
 
@@ -464,9 +503,9 @@ In the agenda: <code>t</code> change state, <code>Enter</code> go to task, <code
 </p>
 </div>
 </div>
-<div id="outline-container-orgec73b06" class="outline-2">
-<h2 id="orgec73b06">States</h2>
-<div class="outline-text-2" id="text-orgec73b06">
+<div id="outline-container-org93486d7" class="outline-2">
+<h2 id="org93486d7">States</h2>
+<div class="outline-text-2" id="text-org93486d7">
 <p>
 <code>TODO</code> someday-ish · <code>NEXT</code> the next action · <code>WAIT</code> waiting on someone (logged)
 · <code>TICK</code> resurfaces on its date · <code>SOME</code> parked (logged) · <code>DONE-LINE</code> / <code>DONE-ILJA</code> /
@@ -476,7 +515,7 @@ In the agenda: <code>t</code> change state, <code>Enter</code> go to task, <code
 </div>
 </div>
 <div id="postamble" class="status">
-<p class="date">Created: 2026-10-06 Tue 19:58</p>
+<p class="date">Created: 2026-12-28 Mon 17:49</p>
 <p class="validation"><a href="https://validator.w3.org/check?uri=referer">Validate</a></p>
 </div>
 </body>

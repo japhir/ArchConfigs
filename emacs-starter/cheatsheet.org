@@ -1,8 +1,30 @@
 #+title: Emacs & org-mode cheatsheet
 #+options: toc:nil num:nil
+# Two compact columns when printed, so it stays one page.
+#+html_head: <style>@media print {
+#+html_head:   #content { columns: 2; font-size: 85%; }
+#+html_head:   .title { column-span: all; }
+#+html_head:   .outline-2 { break-inside: avoid; }
+#+html_head:   h2 { font-size: 1.2em; margin: .7em 0 .3em; }
+#+html_head:   p { margin: .4em 0; }
+#+html_head:   td, th { padding: .15em .4em; }
+#+html_head:   code { white-space: nowrap; }
+#+html_head: }</style>
 
 =C-x= = hold Ctrl, press x. =M-x= = hold Alt, press x. =C-x C-s= = two strokes.
 *=C-g= cancels anything.* Pause after =C-c= or =C-x= for a list of what comes next.
+
+* Put a date or tags on a line
+With the cursor on the line of the task:
+
+| Key       | Does                                        |
+|-----------+---------------------------------------------|
+| =C-c C-s= | the day to do it (schedule)                 |
+| =C-c C-d= | the day it must be finished (deadline)      |
+| =C-c C-q= | tags, whose task: =l= me, =i= partner       |
+
+Picking the date: click the day in the calendar, or type =+1= (tomorrow) or =+7=
+(in a week) and =Enter=.
 
 * Editing
 | Key            | Does                                  |
@@ -37,9 +59,6 @@
 | =TAB=       | fold / unfold heading                    |
 | =Shift-TAB= | fold / unfold whole file                 |
 | =C-c C-t=   | todo state (then =t n w k s d D f c=)    |
-| =C-c C-q=   | tags (=l= me, =i= partner)               |
-| =C-c C-s=   | schedule                                 |
-| =C-c C-d=   | deadline                                 |
 | =C-c C-c=   | tick checkbox / finish note / "do it"    |
 | =C-c C-w=   | refile (move) heading                    |
 | =M-Up/Down= | move heading up / down                   |
