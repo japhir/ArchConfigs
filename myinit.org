@@ -1879,6 +1879,35 @@ Tests of these keys, on the same throwaway folder:
            (lambda (_) (should (member "ASK Carpenter, a price" (my/test-items))))
            items key "")))))
 #+end_src
+*** next actions
+Tests of key =n=, on the same throwaway folder:
+#+begin_src emacs-lisp :tangle myinit-tests.el :noweb yes
+  (defun my/test-heads-items ()
+    "Items for key n, in a project and outside one, with dates around today."
+    (let ((day (lambda (days)
+                 (format-time-string "SCHEDULED: <%Y-%m-%d %a>\n"
+                                     (time-add nil (days-to-time days))))))
+      (concat "* Shed :prj:\n** NEXT Sand the door\n** TODO Paint the door\n"
+              "** Roof\n*** TODO Order the felt\n"
+              "* NEXT Call the plumber\n* TODO Descale the kettle\n"
+              "* SOME Learn the harp\n"
+              "* Attic :ARCHIVE:\n** NEXT Sell the tent\n** TODO Sweep\n"
+              "* NEXT Later, chosen\n" (funcall day 3)
+              "* TODO Later, loose\n" (funcall day 3)
+              "* NEXT Today, chosen\n" (funcall day 0)
+              "* TODO Today, loose\n" (funcall day 0)
+              "* NEXT Earlier, chosen\n" (funcall day -3)
+              "* TODO Earlier, loose\n" (funcall day -3))))
+
+  (ert-deftest my/heads/n-lists-each-NEXT-without-a-date ()
+    (let ((org-agenda-todo-ignore-scheduled t)) ; as under "org-agenda"
+      (my/test-block-agenda
+       ""
+       (lambda (_)
+         (should (equal (my/test-items)
+                        '("NEXT Sand the door" "NEXT Call the plumber"))))
+       (my/test-heads-items) "n")))
+#+end_src
 *** tests of stuck projects
 The list of stuck projects, as "stuck projects" sets it, on a throwaway folder:
 #+begin_src emacs-lisp :tangle myinit-tests.el :noweb yes
