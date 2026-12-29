@@ -2202,8 +2202,9 @@ Tests of key =c=, on the same throwaway folder:
               "* ASK Prune the hedge? :Robin:\n* ASK Carpenter, a price\n"
               "* WAIT Parcel\n")))
 
-  (defun my/test-current-agenda (key then)
-    "Build the agenda on KEY with my settings, then call THEN in it."
+  (defun my/test-current-agenda (key then &optional items)
+    "Build the agenda on KEY with my settings, then call THEN in it.
+  ITEMS is its text; without it, that of `my/test-current-items'."
     (let ((org-agenda-todo-ignore-scheduled t) ; as under "org-agenda"
           (org-deadline-warning-days 14)
           (org-agenda-block-separator "")      ; as under "theming"
@@ -2217,7 +2218,7 @@ Tests of key =c=, on the same throwaway folder:
           (org-stuck-projects
            (eval (cadr (assq 'org-stuck-projects my/test-stuck-settings)) t)))
       (my/test-block-agenda "" (lambda (_) (funcall then))
-                            (my/test-current-items) key)))
+                            (or items (my/test-current-items)) key)))
 
   (ert-deftest my/current/c-holds-the-calendar-heads-waiting-and-stuck ()
     (my/test-current-agenda
@@ -2274,6 +2275,40 @@ Tests of key =c=, on the same throwaway folder:
        (dolist (header (cdr (mapcar #'car (my/test-current))))
          (should (string-match-p (format "[^\n]\n\n%s\n" (regexp-quote header))
                                  (buffer-string)))))))
+
+  (defun my/test-current-days (kind repeat)
+    "The days on which key c shows an item that repeats.
+  KIND is what stands before its date, REPEAT its repeater. The date is ten days
+  ago. Return a list of days for each half of the calendar, today being 0."
+    (let ((today (org-today)) past ahead)
+      (my/test-current-agenda
+       "c"
+       (lambda ()
+         (goto-char (point-min))
+         (let ((half (save-excursion
+                       (re-search-forward "^Today and four weeks ahead$"))))
+           (while (re-search-forward "Feed the cat" nil t)
+             (let ((day (- (get-text-property (line-beginning-position) 'day)
+                           today)))
+               (if (< (point) half) (push day past) (push day ahead))))))
+       (concat "* TICK Feed the cat\n" kind
+               (format-time-string "<%Y-%m-%d %a "
+                                   (time-add nil (days-to-time -10)))
+               repeat ">\n"))
+      (list (nreverse past) (nreverse ahead))))
+
+  ;; What c does today, not what it should do. A scheduled item shows once, as
+  ;; `org-scheduled-past-days' is 0 there; org drops its repeats by that rule too.
+  (ert-deftest my/current/c-shows-the-repeats-of-dates-and-deadlines-only ()
+    (dolist (case `((""            "+1d" ,(number-sequence -10 -1) ,(number-sequence 0 28))
+                    (""            "+1w" (-10 -3) (4 11 18 25))
+                    ("DEADLINE: "  "+1d" (-10) ,(number-sequence 1 28))
+                    ("DEADLINE: "  "+1w" (-10) (4 11 18 25))
+                    ("SCHEDULED: " "+1d" (-10) nil)
+                    ("SCHEDULED: " "+1w" (-10) nil)))
+      (pcase-let ((`(,kind ,repeat . ,days) case))
+        (ert-info ((concat kind repeat))
+          (should (equal (my/test-current-days kind repeat) days))))))
 #+end_src
 
 *** tests of the capture templates
