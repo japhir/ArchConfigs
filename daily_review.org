@@ -19,7 +19,7 @@ captured. just capture — don't process yet.
 *** NEXT process every inbox with the decision tree [/]
 one pass, every inbox. for each item ask: is it actionable?
 - no  → trash, or SOME (someday), or reference (org-roam)
-- yes → what is the next action? <2 min: do it now. else delegate → WAIT,
+- yes → what is the next action? <2 min: do it now. else delegate → ASK,
   or defer → SCHEDULE. more than one action → make it a :prj: with an outcome.
 (full tree: [[file:weekly_review.org]])
 - [ ] inbox.org + mobin.org
@@ -62,7 +62,7 @@ and the Overdue block: each stale date gets done, rescheduled, or unscheduled.
 
 *** NEXT every active project has a next action
 the core GTD check. the stuck-projects view lists every :prj: with no
-NEXT/WAIT/TICK — give each a concrete, physical next action. a project
+NEXT/ASK/WAIT/TICK — give each a concrete, physical next action. a project
 sitting on a date is not yet a doable thing.
 #+begin_src emacs-lisp
   (org-agenda nil "#")
