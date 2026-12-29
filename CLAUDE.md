@@ -32,15 +32,16 @@ The files under `emacs/` (`early-init.el`, `custom-modules/`) were a temporary e
 
 ## Systemd user services
 
-In `systemd/user/`, symlinked to `~/.config/systemd/user/`:
+Unit files live in `systemd/user/`; only some are symlinked into `~/.config/systemd/user/` on the laptop:
 
-| Unit | Purpose |
-|---|---|
-| `emacs.service` | Emacs daemon |
-| `mbsync@.service` / `.timer` | Email sync |
-| `orggcalsync.service` / `.timer` | Google Calendar → org sync |
-| `clipcat.service` | Clipboard manager |
-| `nextcloud.service` | Nextcloud client, active only while the org folder is unlocked; started by `bin/org-unlock` |
+| Unit | Purpose | On the laptop |
+|---|---|---|
+| `disk-maintenance.service` / `.timer` | Weekly prune of user caches and expired trash | linked |
+| `emacs.service` | Emacs daemon | not linked; the packaged `/usr/lib/systemd/user/emacs.service` is enabled, with a local `emacs.service.d/` drop-in |
+| `mbsync@.service` / `.timer` | Email sync | not linked; local, untracked `mbsync.service` / `.timer` files sit there instead (timer disabled) |
+| `orggcalsync.service` / `.timer` | Google Calendar → org sync | linked |
+| `clipcat.service` | Clipboard manager | not linked |
+| `nextcloud.service` | Nextcloud client, active only while the org folder is unlocked; started by `bin/org-unlock` | linked |
 
 ## Personal scripts (`bin/`)
 
