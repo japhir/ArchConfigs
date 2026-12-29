@@ -1292,6 +1292,73 @@ Tests of key =i=, on the same throwaway folder:
                         "TODO Decided already"))))
      "* Loose end :inbox:\n"
      "i"))
+
+  (ert-deftest my/inbox-agenda/the-first-block-is-what-the-inbox-line-counts ()
+    (my/test-block-agenda
+     (concat "Buy string\n- a lamp for the hall\n# a comment\n\n"
+             "* Seed catalogue\n** Its price\n"
+             "* TODO Decided already\n** A note below it\n* DONE Paid\n"
+             "* Manual of the drill :reference:\n* COMMENT Draft\n"
+             ;; both spellings: hidden by the rule for my partner's tasks
+             "* Which paint :sam:Sam:\n"
+             "* In the pile :ARCHIVE:\n")
+     (lambda (_)
+       (should (string-match-p "\\`Not yet decided\n" (buffer-string)))
+       (let ((first (my/test-block "Not yet decided")))
+         (should (= (length first) (org-boxes-inbox-count)))
+         (should (equal (sort first #'string<)
+                        '("- a lamp for the hall" "A note below it" "Buy string"
+                          "COMMENT Draft" "Its price" "Seed catalogue"
+                          "Which paint"))))
+       (should (equal (sort (my/test-block "The rest of the inbox") #'string<)
+                      '("DONE Paid" "Loose end" "Manual of the drill"
+                        "TODO Decided already")))
+       (let ((before (buffer-string)))
+         (org-agenda-redo)
+         (should (equal before (buffer-string)))))
+     "* Loose end :inbox:\n* Elsewhere, no state\n"
+     "i"))
+
+  (ert-deftest my/inbox-agenda/a-line-without-a-star-leads-to-its-place ()
+    (my/test-block-agenda
+     "Buy string\n* Seed catalogue\n"
+     (lambda (dir)
+       (let ((text (lambda ()
+                     (with-current-buffer
+                         (get-file-buffer (expand-file-name "inbox.org" dir))
+                       (org-with-wide-buffer (buffer-string)))))
+             before)
+         (setq before (funcall text))
+         (goto-char (point-min))
+         (re-search-forward "Buy string")
+         (let ((marker (org-get-at-bol 'org-marker)))
+           (with-current-buffer (marker-buffer marker)
+             (goto-char marker)
+             (should (looking-at-p "Buy string$"))))
+         ;; what works on headings only refuses, and leaves the file alone
+         (dolist (command '(org-agenda-todo org-agenda-kill org-agenda-refile))
+           (save-current-buffer
+             (save-excursion (should-error (funcall command)))))
+         (should (equal before (funcall text)))))
+     nil "i"))
+
+  (ert-deftest my/inbox-agenda/stands-when-the-inbox-is-empty ()
+    (my/test-block-agenda
+     ""
+     (lambda (_)
+       (should (equal (my/test-block "Not yet decided") nil))
+       (should (equal (my/test-block "The rest of the inbox") nil)))
+     nil "i"))
+
+  (ert-deftest my/inbox-agenda/without-the-package-lists-all-in-one-block ()
+    (cl-letf (((symbol-function 'org-boxes-inbox-p) nil))
+      (my/test-block-agenda
+       "* Seed catalogue\n* TODO Decided already\n"
+       (lambda (_)
+         (should (equal (my/test-block "Not yet decided ?") nil))
+         (should (equal (sort (my/test-block "The rest of the inbox") #'string<)
+                        '("Seed catalogue" "TODO Decided already"))))
+       nil "i")))
 #+end_src
 *** less garbage collection during the A agenda
 Emacs frees memory each time a program has used up =gc-cons-threshold= bytes, and
