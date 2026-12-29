@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Start a Claude Code session that may read the files on ~/org/.agent-open:
+# print the checks to do first, wait for Enter, start claude.
+# Recipe: agents/open-session.md.
+#
+#   org-open [claude arguments]
+#
+# Only for a person at a terminal: no flag or variable skips the wait.
+
+set -euo pipefail
+
+die() { echo "org-open: $1" >&2; exit 1; }
+
+[[ -t 0 && -t 1 ]] || die "not started: run it yourself, in a terminal"
+[[ -z ${CLAUDECODE-} ]] || die "not started: this is inside a Claude session"
+
+cat <<'CHECKS'
+Check first, as admin:
+  - /status in a normal session names no managed source under `Setting sources`.
+  - The organisation has not joined the Development Partner Program
+    (which admin page shows this: unconfirmed).
+
+CHECKS
+reply=
+IFS= read -r -p "Press Enter to start the open session, Ctrl-C to stop: " reply &&
+    [[ -z $reply ]] || { echo; die "not started"; }
+
+# No transcript or prompt history on disk; no /feedback, /bug or /share; no
+# survey, whose follow-up can upload the transcript. ORG_OPEN is the guard's.
+export ORG_OPEN=1 CLAUDE_CODE_SKIP_PROMPT_HISTORY=1
+export DISABLE_FEEDBACK_COMMAND=1 CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1
+claude "$@"
