@@ -19,12 +19,27 @@ tr '\0' '\n' < /proc/$$/environ |
   grep -E '^(ORG_OPEN|CLAUDE_CODE_SKIP_PROMPT_HISTORY|DISABLE_FEEDBACK_COMMAND|CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY)=' |
   sort > "$OUT/env"
 printf '<%s>\n' "$@" > "$OUT/args"
-jq -n --arg f "$HOME/org/listed.org" '{tool_name: "Read", tool_input: {file_path: $f}}' |
-  bash "$GUARD" >/dev/null 2>&1
-echo $? > "$OUT/guard"
+answer=$(jq -n --arg f "$HOME/org/listed.org" '{tool_name: "Read", tool_input: {file_path: $f}}' |
+  bash "$GUARD")
+# The guard says nothing to allow a read, and names its decision to refuse one.
+if [ -z "$answer" ]; then echo allow; else
+  jq -r .hookSpecificOutput.permissionDecision <<< "$answer"
+fi > "$OUT/guard"
 echo "stub claude started"
 STUB
 chmod +x "$T/bin/claude"
+
+# Below the environment lines the stub also records how it was started: its
+# process name, its process id and the command lines of everything above it.
+cat >> "$T/bin/claude" <<'STUB'
+cat /proc/$$/comm > "$OUT/comm"
+echo $$ > "$OUT/pid"
+p=$PPID
+while [ "${p:-0}" -gt 1 ] && [ -r "/proc/$p/cmdline" ]; do
+  tr '\0' ' ' < "/proc/$p/cmdline"; echo
+  p=$(sed -n 's/^PPid:[[:space:]]*//p' "/proc/$p/status")
+done > "$OUT/above"
+STUB
 
 # Runs a command on a new terminal, types the keys once it asks, prints what the
 # terminal showed, and exits with the command's status.
@@ -34,6 +49,8 @@ keys = sys.argv[1].encode().decode("unicode_escape").encode()
 pid, fd = pty.fork()
 if pid == 0:
     os.execvp(sys.argv[2], sys.argv[2:])
+with open(os.path.join(os.environ["OUT"], "started-pid"), "w") as f:
+    f.write(f"{pid}\n")
 seen, typed = b"", False
 while True:
     if not select.select([fd], [], [], 10)[0]:
@@ -85,6 +102,17 @@ DISABLE_FEEDBACK_COMMAND=1
 ORG_OPEN=1'
 ok 'enter: arguments passed on' is args '<--model>
 <two words>'
+# exec: the process he started is claude itself, with no shell of the script left.
+ok 'enter: the process is named claude' is comm claude
+ok 'enter: claude is the started process' is pid "$(cat "$T/out/started-pid")"
+ok 'enter: no shell of the script above claude' eval 'head -n1 "$T/out/above" | grep -qF "$T/type.py"'
+ok 'enter: the guard lets a listed file be read' is guard allow
+
+# Started any other way the box stays closed.
+rm -rf "$T/out"; mkdir "$T/out"
+clean claude >/dev/null
+ok 'plain claude: none of the variables' is env ''
+ok 'plain claude: the guard refuses the listed file' is guard deny
 
 refused() {  # $1: label; $2: keys; rest: the command
   local label=$1 keys=$2 status; shift 2

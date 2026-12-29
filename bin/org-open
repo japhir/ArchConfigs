@@ -29,4 +29,6 @@ IFS= read -r -p "Press Enter to start the open session, Ctrl-C to stop: " reply 
 # survey, whose follow-up can upload the transcript. ORG_OPEN is the guard's.
 export ORG_OPEN=1 CLAUDE_CODE_SKIP_PROMPT_HISTORY=1
 export DISABLE_FEEDBACK_COMMAND=1 CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1
-claude "$@"
+# exec, so that the process the guard looks for, the nearest one named claude,
+# is this one and has the switch from its start.
+exec claude "$@"
