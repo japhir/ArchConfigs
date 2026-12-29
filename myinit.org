@@ -2101,6 +2101,132 @@ The list of stuck projects, as "stuck projects" sets it, on a throwaway folder:
                             "* Cellar :prj:\n"))
                    '("Hedge" "Cellar"))))
 #+end_src
+*** getting current, once a week
+Key =c= holds what the weekly sitting looks at: the calendar two weeks back and
+four ahead, the heads, what I wait on, and the projects without a next step. The
+two halves of the calendar show each item on its own date only, so nothing
+overdue or announced ahead is repeated under today; days without items are left
+out. The other blocks are those of the keys =n=, =w= and =#=: "agenda filters" writes
+each down once and uses it in both places. Without org-boxes they fall back as
+those keys do.
+
+Tests of key =c=, on the same throwaway folder:
+#+begin_src emacs-lisp :tangle myinit-tests.el :noweb yes
+  (defconst my/test-current-headers
+    '("The last two weeks" "Today and four weeks ahead" "Next Actions"
+      "Next Actions ?" "Waiting" "Waiting ?" "Tasks on hold" "Stuck projects")
+    "Every header key c can have.")
+
+  (defun my/test-current ()
+    "The current agenda as a list of (HEADER ITEM...), dates left out."
+    (let (blocks)
+      (dolist (line (split-string (buffer-substring-no-properties
+                                   (point-min) (point-max))
+                                  "\n"))
+        (cond ((member line my/test-current-headers) (push (list line) blocks))
+              ((string-match (concat "^ +todo: +\\(?:\\(?:Scheduled\\|Deadline\\): +\\)?"
+                                     "\\(.*?\\)\\(?: +:.*:\\)?$")
+                             line)
+               (push (match-string 1 line) (car blocks)))))
+      (nreverse (mapcar #'nreverse blocks))))
+
+  (defun my/test-current-items ()
+    "Items for key c: dated ones at the edges of the calendar, and the rest."
+    (let ((on (lambda (days)
+                (format-time-string "<%Y-%m-%d %a>\n"
+                                    (time-add nil (days-to-time days))))))
+      (concat "* Fair, too long ago\n" (funcall on -15)
+              "* Fair, first day\n" (funcall on -14)
+              "* DONE Pay the fair\nDEADLINE: " (funcall on -10)
+              "* SOME Overdue for long\nDEADLINE: " (funcall on -20)
+              "* Concert, yesterday\n" (funcall on -1)
+              "* Dentist, today\n" (funcall on 0)
+              "* TICK Look at the roof\nSCHEDULED: " (funcall on 9)
+              "* TICK Send the form\nDEADLINE: " (funcall on 12)
+              "* Camping, last day\n" (funcall on 28)
+              "* Camping, too far ahead\n" (funcall on 29)
+              "* TICK Announced early\nDEADLINE: "
+              (replace-regexp-in-string ">" " -40d>" (funcall on 30))
+              "* Shed :prj:\n** NEXT Sand the door\n** TODO Paint the door\n"
+              "* Hedge :prj:\n** TODO Buy shears\n"
+              "* Pond :prj:\n** ASK Which liner? :Sam:\n"
+              "* ASK Prune the hedge? :Robin:\n* ASK Carpenter, a price\n"
+              "* WAIT Parcel\n")))
+
+  (defun my/test-current-agenda (key then)
+    "Build the agenda on KEY with my settings, then call THEN in it."
+    (let ((org-agenda-todo-ignore-scheduled t) ; as under "org-agenda"
+          (org-deadline-warning-days 14)
+          (org-agenda-block-separator "")      ; as under "theming"
+          (org-agenda-sorting-strategy
+           (eval (cadr (assq 'org-agenda-sorting-strategy my/test-agenda-filters))
+                 t))
+          (org-tags-exclude-from-inheritance
+           (eval (cadr (assq 'org-tags-exclude-from-inheritance
+                             my/test-stuck-settings))
+                 t))
+          (org-stuck-projects
+           (eval (cadr (assq 'org-stuck-projects my/test-stuck-settings)) t)))
+      (my/test-block-agenda "" (lambda (_) (funcall then))
+                            (my/test-current-items) key)))
+
+  (ert-deftest my/current/c-holds-the-calendar-heads-waiting-and-stuck ()
+    (my/test-current-agenda
+     "c"
+     (lambda ()
+       (dotimes (_ 2)
+         (should (equal (my/test-current)
+                        '(("The last two weeks"
+                           "Fair, first day" "DONE Pay the fair"
+                           "Concert, yesterday")
+                          ("Today and four weeks ahead"
+                           "Dentist, today" "TICK Look at the roof"
+                           "TICK Send the form" "Camping, last day")
+                          ("Next Actions"
+                           "NEXT Sand the door" "TODO [#A] Water the ferns")
+                          ("Waiting" "ASK Which liner?" "ASK Carpenter, a price")
+                          ("Tasks on hold" "WAIT Parcel")
+                          ("Stuck projects" "Hedge"))))
+         (org-agenda-redo)))))
+
+  (defun my/test-current-same-as-own-keys ()
+    "Check that c lists under heads, waiting and stuck what n, w and # list."
+    (let (in-c)
+      (my/test-current-agenda "c" (lambda () (setq in-c (cddr (my/test-current)))))
+      (should (= (length in-c) 4))
+      (my/test-current-agenda
+       "n" (lambda () (should (equal (my/test-current) (list (car in-c))))))
+      (my/test-current-agenda
+       "w" (lambda () (should (equal (my/test-current)
+                                     (list (nth 1 in-c) (nth 2 in-c))))))
+      (my/test-current-agenda
+       "#" (lambda () (should (equal (my/test-items) (cdr (nth 3 in-c))))))
+      in-c))
+
+  (ert-deftest my/current/c-lists-what-n-w-and-stuck-list ()
+    (my/test-current-same-as-own-keys))
+
+  (ert-deftest my/current/without-the-package-c-falls-back-as-its-keys-do ()
+    (cl-letf (((symbol-function 'org-boxes-head-p) nil)
+              ((symbol-function 'org-boxes-waiting-p) nil))
+      (should (equal (my/test-current-same-as-own-keys)
+                     '(("Next Actions ?" "NEXT Sand the door")
+                       ("Waiting ?" "ASK Which liner?" "ASK Prune the hedge?"
+                        "ASK Carpenter, a price")
+                       ("Tasks on hold" "WAIT Parcel")
+                       ("Stuck projects" "Hedge"))))))
+
+  (ert-deftest my/current/one-empty-line-stands-between-two-blocks-of-c ()
+    (my/test-current-agenda
+     "c"
+     (lambda ()
+       (should (equal (car (my/test-agenda-top)) "The last two weeks"))
+       (should-not (string-match-p "\n\n\n." (buffer-string)))
+       (dolist (header (cdr (mapcar #'car (my/test-current))))
+         (should (string-match-p (format "[^\n]\n\n%s\n" (regexp-quote header))
+                                 (buffer-string)))))))
+#+end_src
+
 *** tests of the capture templates
 The templates, as "capture templates" sets them, on a throwaway folder:
 #+begin_src emacs-lisp :tangle myinit-tests.el :noweb yes
