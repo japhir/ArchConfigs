@@ -18,6 +18,9 @@ implemented are marked → ADR and listed under "Decided, pending implementation
 - =C-c n d= → org-roam daily note — log/journal only, never a task bucket (ADR 0003)
 - =C-c c j= → journal datetree
 - =inbox.org= + =mobin.org= carry =#+filetags: inbox= → =i= agenda catches both
+- =C-c c a= → an =ASK= on someone outside, in =inbox.org=: prompts for who and what,
+  then the cursor is on its =default:= line, what happens when no answer comes.
+  It is under "Waiting" (=w=, =A=) at once
 - =C-c c s= → shared inbox =iljline/inbox-iljline.org=, =CREATED= + =CREATED_BY: ilja= set (ADR 0006)
 - =C-c t= stamps =CREATED= on a hand-written heading; a heading's first todo
   keyword stamps it automatically

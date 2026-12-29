@@ -986,6 +986,10 @@ customize capture templates
        "* %?" :add-created t)
       ("T" "Todo-nolink-tag" entry (file org-in-file)
        "* %? %^G\n" :add-created t)
+      ;; no person tag: it waits on someone outside, so the heading says who.
+      ;; The default: line says what happens when no answer comes
+      ("a" "Ask (someone outside)" entry (file org-in-file)
+       "* ASK %^{Who, and what}\ndefault: %?" :add-created t)
       ;; shared with Line: CREATED_BY says who wrote it down (ADR 0006);
       ;; CREATED is added by the :add-created hook like everywhere else
       ("s" "Todo (shared)" entry (file my/shared-inbox)
