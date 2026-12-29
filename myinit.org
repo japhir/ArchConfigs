@@ -834,11 +834,14 @@ Filter tasks by context (sorted by todo state)
               ;; NEXT first: it was chosen
               (org-agenda-sorting-strategy
                '(todo-state-down priority-down category-keep)))))
+          ;; a list by state shows a scheduled item from its date on (ADR 0004)
+          (from-its-date '((org-agenda-todo-ignore-scheduled 'future)))
           (waiting
-           '((my/agenda-ask-block #'org-boxes-waiting-p
+           `((my/agenda-ask-block #'org-boxes-waiting-p
                                   ((org-agenda-overriding-header "Waiting")))
              (todo "WAIT"
-                   ((org-agenda-block-separator nil)
+                   (,@from-its-date
+                    (org-agenda-block-separator nil)
                     (org-agenda-overriding-header "Tasks on hold")))))
           ;; each item on its own date only
           (dates
@@ -887,7 +890,8 @@ Filter tasks by context (sorted by todo state)
                         (org-agenda-block-separator nil)
                         (org-agenda-overriding-header "Important tasks without a date")))
             (todo "WAIT"
-                   ((org-agenda-overriding-header "\nTasks on hold")))
+                   (,@from-its-date
+                    (org-agenda-overriding-header "\nTasks on hold")))
             (my/agenda-ask-block #'org-boxes-waiting-p
                                  ((org-agenda-block-separator nil)
                                   (org-agenda-overriding-header "\nWaiting")))
@@ -1714,8 +1718,9 @@ state missing from one of them would go unseen, so the tests compare them.
 Two blocks of the =A= agenda: "Asks for me" above the other blocks, as those are
 answered first, and "Waiting", every other =ASK=, below the =WAIT= items. org-boxes
 decides which is which. Org prints the header of an empty block too; these
-blocks are taken out when they hold nothing. A scheduled ask is left out, like
-any scheduled item in a list of states (=org-agenda-todo-ignore-scheduled=).
+blocks are taken out when they hold nothing. An ask scheduled for a later day is
+left out until that day. The =WAIT= items follow the same rule, set for them under
+"agenda filters".
 #+name: ask-block
 #+begin_src emacs-lisp
   (defun my/agenda-ask-block (view)
@@ -1727,6 +1732,8 @@ any scheduled item in a list of states (=org-agenda-todo-ignore-scheduled=).
            (failed nil)
            ;; the rule for my partner's tasks would hide asks from both blocks
            (org-agenda-skip-function-global nil)
+           ;; my own setting hides what is due today too
+           (org-agenda-todo-ignore-scheduled 'future)
            (org-agenda-skip-function
             (lambda ()
               (condition-case err
