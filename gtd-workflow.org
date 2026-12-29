@@ -32,7 +32,8 @@ implemented are marked → ADR and listed under "Decided, pending implementation
 
 ** Organize
 - TODO states: =TODO → NEXT → ASK → WAIT → TICK → SOME | DONE-ILJA DONE-LINE DONE CANC= (ADR 0001, 0005)
-  - =TODO= = parked project action; =NEXT= = the one actionable now (exactly one per project)
+  - =TODO= = parked project action, or outside a project one to do now (=n=);
+    =NEXT= = the one actionable now (exactly one per project)
   - =d= = =DONE-ILJA=, =D= = =DONE-LINE=, =f= = plain =DONE=; the shared keyword
     set, identical on Line's Emacs and both phones. Personal files get
     =DONE-ILJA= too; harmless.
@@ -65,6 +66,10 @@ implemented are marked → ADR and listed under "Decided, pending implementation
   engine — empty =inbox.org= + =mobin.org=, sweep stray tasks out of
   =notes/daily/=, pick the day's =NEXT=s. Light; never duplicates the weekly.
 - Agendas: =A= block, =i= inbox, =n= next, =w= waiting, =j= projects, =I= important, =#= stuck
+- =n= lists each =NEXT=, then each =TODO= that is in no =:prj:= project; a =TODO=
+  inside one waits there. Scheduled for a later day, an item comes on that day.
+  Nothing under =:ARCHIVE:=, no other state. org-boxes decides; without it, only
+  each =NEXT= with no scheduled date
 - =i= opens with "Not yet decided", the items that =Inbox: N= counts; the rest
   tagged =inbox= follows. =w= has the "Waiting" block of =A=, then the =WAIT= items
 - =A= opens with =Inbox: N=, the undecided items, above every block; no line when
