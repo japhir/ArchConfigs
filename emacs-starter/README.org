@@ -5,15 +5,16 @@ client of a shared org-mode todo system (phones: orgzly-revived and beorg;
 sync: WebDAV via the Nextcloud desktop client). Independent of =myinit.org=.
 Windows is the target; it also loads on Linux for testing.
 
-| File              | Role                                                         |
-|-------------------+--------------------------------------------------------------|
-| =init.el=         | bootstrap: tangle+load =config.org=, plus =my/update-config= |
-| =config.org=      | the configuration, literate; the only file to edit           |
-| =welcome.org=     | the lessons, opened at startup until dismissed               |
-| =cheatsheet.org=  | one page of keys; =cheatsheet.html= is its printable export  |
-| =emacs-open.cmd=  | Explorer "Open with" target: routes to emacsclient/runemacs  |
-| =emacs-org.reg=   | optional: gives =.org= files an Emacs icon                   |
-| =config-tests.el= | tests of =config.org=; never copied to her machine           |
+| File                  | Role                                                         |
+|-----------------------+--------------------------------------------------------------|
+| =init.el=             | bootstrap: tangle+load =config.org=, plus =my/update-config= |
+| =config.org=          | the configuration, literate; the only file to edit           |
+| =welcome.org=         | the lessons, opened at startup until dismissed               |
+| =cheatsheet.org=      | one page of keys; =cheatsheet.html= is its printable export  |
+| =emacs-open.cmd=      | Explorer "Open with" target: routes to emacsclient/runemacs  |
+| =emacs-org.reg=       | optional: gives =.org= files an Emacs icon                   |
+| =config-tests.el=     | tests of =config.org=; never copied to her machine           |
+| =cheatsheet-pages.py= | counts the printed pages; never copied to her machine        |
 
 * Setting up her Windows machine
 1. Install Emacs 30: in PowerShell, =winget install GNU.Emacs=. Done when
@@ -27,7 +28,8 @@ Windows is the target; it also loads on Linux for testing.
    "virtual files" off: Emacs opens every file for the agenda and needs them
    on disk, also offline. Done when both folders show their =.org= files in
    Explorer.
-3. Copy this directory's contents (not the directory, nor =config-tests.el=) into
+3. Copy this directory's contents (not the directory, nor =config-tests.el= and
+   =cheatsheet-pages.py=) into
    =C:\Users\<name>\AppData\Roaming\.emacs.d\=. Create the folder if missing.
    Paste =%APPDATA%\.emacs.d= in the Explorer address bar to get there.
 4. Open =config.org= and check the heading "where our files live": the sync
@@ -44,6 +46,12 @@ below.
 Regenerate the HTML after editing the cheatsheet:
 #+begin_src sh
   emacs --batch cheatsheet.org -f org-html-export-to-html
+#+end_src
+
+Then check that it still prints on one page, A4 and Letter (needs Firefox;
+=cheatsheet-pages.py= is never copied to her machine):
+#+begin_src sh
+  python3 -I cheatsheet-pages.py cheatsheet.html
 #+end_src
 
 * Opening .org files from Explorer
