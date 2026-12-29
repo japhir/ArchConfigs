@@ -183,11 +183,11 @@ Each text is the one file of that folder."
   (my/test-agenda
    "d" my/test-asks ""
    (lambda ()
-     (my/agenda-day)
-     (let ((day (org-get-at-bol 'day)))
+     (let ((tomorrow (format-time-string "%-d %B %Y" (time-add nil (days-to-time 1)))))
+       (should-not (string-match-p tomorrow (buffer-string)))
        (call-interactively (key-binding "f"))
-       (should (equal (car (my/test-headers)) "Asks for me"))
-       (should-not (equal day (org-get-at-bol 'day)))))))
+       (should (string-match-p tomorrow (buffer-string)))
+       (should (equal (car (my/test-headers)) "Asks for me"))))))
 
 (ert-deftest my/asks/the-habits-header-still-belongs-to-today ()
   (let ((today (format-time-string "%Y-%m-%d %a")))

@@ -34,17 +34,22 @@ The first line of the tangled file declares the modern Lisp dialect.
 
 * who is who
 Two names drive everything personal in this file: the todo keyword for "I
-finished this", the tag that assigns a task, the =CREATED_BY= property, and
-the agenda filter. Change these two strings and nothing else.
+finished this", the tag that says whose move it is, the =CREATED_BY= property,
+and the agenda filter. Change these two strings and nothing else. They stay
+lowercase; the tag is made from them with a capital.
 #+begin_src emacs-lisp
   (defvar my/me "line"
-    "My name, lowercase. Used as tag, in DONE-<NAME> and CREATED_BY.")
+    "My name, lowercase. Used in DONE-<NAME>, CREATED_BY and my person tag.")
   (defvar my/partner "ilja"
     "My partner's name, lowercase. Same uses as `my/me'.")
 
   (defun my/done-keyword (name)
     "The todo keyword meaning NAME finished the task, e.g. DONE-LINE."
     (concat "DONE-" (upcase name)))
+
+  (defun my/person-tag (name)
+    "The person tag of NAME, capitalised, e.g. Line."
+    (capitalize name))
 #+end_src
 
 * where our files live
@@ -430,16 +435,20 @@ org-modern does not read =org-todo-keyword-faces=, only its own
 =org-modern-todo-faces=, so the same alist is handed to it in the
 pretty-layer section below.
 
-** tags: whose task is this
-One tag per person; a task can carry only one of them. No tag means "either
-of us". =C-c C-q= on a heading opens the picker; the key is the first letter
-of the name. Context tags (where a task can be done) are ready to switch on
+** tags: whose move is it
+One tag per person, =Line= or =Ilja=, with a capital; an item can carry only one
+of them. It says whose move the item is, in any state. No tag means "either of
+us", and on an =ASK= someone outside. Beside the tag =@agenda= the name says who
+to raise it with. Capitals count: a lowercase =line= names nobody.
+
+=C-c C-q= on a heading opens the picker; the key is the first letter of the
+name, lowercase. Context tags (where a task can be done) are ready to switch on
 once we have agreed on them.
 #+begin_src emacs-lisp
   (setq org-tag-alist
         `((:startgroup)
-          (,my/me      . ,(string-to-char my/me))
-          (,my/partner . ,(string-to-char my/partner))
+          (,(my/person-tag my/me)      . ,(string-to-char my/me))
+          (,(my/person-tag my/partner) . ,(string-to-char my/partner))
           (:endgroup)
           ;; context tags, uncomment when agreed:
           ;; ("@home"    . ?h)
@@ -495,12 +504,20 @@ a keyword is left alone.
 
 ** agenda: what is on today
 The agenda reads every org file in both folders. In the shared folder, tasks
-tagged only for my partner are hidden from my day view; the "everyone" view
-shows them.
+tagged only for my partner are hidden from my day view, unless they carry
+=@agenda=: then the name says who to raise it with. The "everyone" view shows
+them all.
 
-- =C-c d=: my day. Today's scheduled items and deadlines, then today's
-  habits, then every =NEXT=, then every =WAIT=.
+- =C-c d=: my day. The asks for me, then today's scheduled items and
+  deadlines, then today's habits, then every =NEXT=, then what I am waiting for.
 - =C-c a A=: the same, including my partner's tasks.
+
+An =ASK= with my tag is an ask for me and stands at the top, to be answered
+first; without any the block is not there. Every other =ASK= is one I wait on,
+whether for my partner or for someone outside, and is listed with the =WAIT=
+items. So an ask is never hidden, also when it is tagged for my partner. An ask
+without a tag takes the one of the nearest heading above it that has one. An ask
+with a =SCHEDULED= date stays out of both lists, as a =NEXT= does (see below).
 
 Two deliberate choices. First, a =NEXT= that carries a =SCHEDULED= date stays
 out of the "Next actions" block until that date; it shows up under "Today"
@@ -517,6 +534,9 @@ end of "Today" with its own line and header drawn above it. It is not a
 separate agenda, because =f= and =b= (next and previous day) move only the
 agenda the cursor is in: with two of them, today's tasks and the habits would
 end up on different days. On a day without habits there is no header.
+
+For the same reason the cursor starts on "Today" when a view opens, also when
+the asks stand above it: =f= and =b= give an error on a line of that block.
 #+begin_src emacs-lisp
   (defun my/existing-org-dirs ()
     "The shared and personal folders that exist on disk right now."
@@ -540,27 +560,77 @@ end up on different days. On a day without habits there is no header.
   (setq org-agenda-block-separator ?─)
 
   (defun my/agenda-skip-partner-only ()
-    "Skip entries in the shared folder tagged for my partner and not for me."
+    "Skip entries in the shared folder that are my partner's move, not mine.
+  Those carry their person tag, and neither mine nor @agenda."
     (when (and buffer-file-name
                (file-in-directory-p buffer-file-name my/shared-dir))
       (let ((tags (org-get-tags)))
-        (when (and (member my/partner tags)
-                   (not (member my/me tags)))
+        (when (and (member (my/person-tag my/partner) tags)
+                   (not (member (my/person-tag my/me) tags))
+                   (not (member "@agenda" tags))) ; there the name means with whom
           (or (outline-next-heading) (point-max))))))
 
+  (defun my/ask-for-me-p ()
+    "Whether the ask at point is mine to answer.
+  The nearest person tag counts: its own, else that of a heading above, else
+  that of the file."
+    (let ((people (mapcar #'my/person-tag (list my/me my/partner)))
+          tags)
+      (org-with-wide-buffer
+       (org-back-to-heading t)
+       (while (and (not (setq tags (seq-intersection people (org-get-tags nil t))))
+                   (org-up-heading-safe))))
+      (member (my/person-tag my/me)
+              (or tags (seq-intersection people org-file-tags)))))
+
+  (defun my/agenda-skip-unless-for-me ()
+    "Skip asks that are not mine to answer."
+    (unless (my/ask-for-me-p) (org-entry-end-position)))
+
+  (defun my/agenda-skip-unless-waiting (skip)
+    "Skip asks that are mine to answer, and of other states what SKIP skips."
+    (if (equal (org-get-todo-state) "ASK")
+        (when (my/ask-for-me-p) (org-entry-end-position))
+      (when skip (funcall skip))))
+
+  (defun my/agenda-asks-for-me (_)
+    "Add an agenda block of the asks for me, or nothing if there are none."
+    (let ((org-agenda-overriding-header "Asks for me")
+          (org-agenda-skip-function #'my/agenda-skip-unless-for-me))
+      (org-todo-list "ASK")
+      ;; org has narrowed the buffer to this block
+      (unless (text-property-not-all (point-min) (point-max) 'org-hd-marker nil)
+        (let ((inhibit-read-only t))
+          (delete-region (point-min) (point-max))))))
+
   (defun my/agenda-blocks (skip)
-    "The three agenda blocks, with SKIP as the skip function."
-    `((agenda "" ((org-agenda-overriding-header "Today")
+    "The agenda blocks, with SKIP as the skip function for all but the asks."
+    `((my/agenda-asks-for-me nil)
+      (agenda "" ((org-agenda-overriding-header "Today")
                   (org-agenda-skip-function ',skip)))
       (todo "NEXT" ((org-agenda-overriding-header "Next actions")
                     (org-agenda-skip-function ',skip)))
-      (todo "WAIT" ((org-agenda-overriding-header "Waiting for")
-                    (org-agenda-skip-function ',skip)))))
+      (todo "ASK|WAIT" ((org-agenda-overriding-header "Waiting for")
+                        (org-agenda-skip-function
+                         '(my/agenda-skip-unless-waiting ',skip))))))
+
+  (defun my/agenda-today ()
+    "Where the \"Today\" block starts in the current agenda, or nil."
+    (text-property-any (point-min) (point-max) 'org-agenda-type 'agenda))
+
+  (defun my/agenda-start-on-today (&rest _)
+    "Put the cursor on \"Today\", where the keys for another day work."
+    (when (derived-mode-p 'org-agenda-mode)
+      (goto-char (or (my/agenda-today) (point)))
+      ;; org does this after a command only, and at startup there was none
+      (org-agenda-update-agenda-type)))
+
+  (advice-add 'org-agenda :after #'my/agenda-start-on-today)
 
   (defun my/agenda-habits-header ()
     "Draw a block line and a \"Habits\" header above the first habit.
-  The new lines take the text properties of the \"Today\" header, the first
-  line of the buffer, so every agenda key works on them as it does there."
+  The new lines take the text properties of the \"Today\" header, so every
+  agenda key works on them as it does there."
     (when-let* ((habit (text-property-not-all (point-min) (point-max)
                                               'org-habit-p nil))
                 (inhibit-read-only t))
@@ -571,7 +641,7 @@ end up on different days. On a day without habits there is no header.
                                (make-string (window-max-chars-per-line)
                                             org-agenda-block-separator)
                                "\nHabits\n")
-                       (text-properties-at (point-min)))))))
+                       (text-properties-at (my/agenda-today)))))))
 
   (defvar my/agenda-settings
     '((org-agenda-finalize-hook
