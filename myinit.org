@@ -1599,20 +1599,21 @@ Tests of key =i=, on the same throwaway folder:
                         '("Seed catalogue" "TODO Decided already"))))
        nil "i")))
 #+end_src
-*** less garbage collection during the A agenda
+*** less garbage collection during the A and c agendas
 Emacs frees memory each time a program has used up =gc-cons-threshold= bytes, and
-stops working while it does. Building =A= uses enough for that to happen many
+stops working while it does. Building =A= or =c= uses enough for that to happen many
 times over, so the threshold is higher for the length of one build; Emacs then
-cleans up about once, at the end. The binding goes around the whole build: as a
-setting of the =A= command it would end after each block, and Emacs would clean up
+cleans up once or twice. The binding goes around the whole build: as a
+setting of the command it would end after each block, and Emacs would clean up
 there. It also ends when the build fails. The rest of the time the value from
 [[*reset gc-cons-threshold][reset gc-cons-threshold]] holds, as a high one makes for rare but long pauses.
 #+name: agenda-gc
 #+begin_src emacs-lisp
   (defun my/agenda-less-gc (build name series)
     "Call BUILD, `org-agenda-run-series', with NAME and SERIES.
-  For the A agenda, let it use 256 MB before garbage is collected."
-    (let ((gc-cons-threshold (if (equal name "new block agenda") ; "A"
+  For the A and c agendas, let it use 256 MB before garbage is collected."
+    (let ((gc-cons-threshold (if (member name '("new block agenda" ; "A"
+                                                "Get current (weekly)")) ; "c"
                                  (* 256 1024 1024)
                                gc-cons-threshold)))
       (funcall build name series)))
