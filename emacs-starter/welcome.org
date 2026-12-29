@@ -92,8 +92,9 @@ you, =D= done by your partner, =f= done by whoever, =c= cancelled.
 
 *** TODO Practice: mark this done
 Put the point on the line above and press =C-c C-t d=. A =CLOSED= timestamp
-appears below it. Now press =C-c C-t w=: because =WAIT= logs when it starts,
-Emacs asks you for a note; type anything and press =C-c C-c= to finish it.
+appears below it. Now press =C-c C-t w=: =CLOSED= goes away, and because =WAIT=
+logs when it starts, a folded =:LOGBOOK:= line appears. Put the point on that
+line and press =TAB= to see the time it noted.
 
 ** Tags
 =C-c C-q= on a heading opens the tag picker. Press =l= or =i= to say whose move
