@@ -928,8 +928,12 @@ Filter tasks by context (sorted by todo state)
             (org-agenda-todo-ignore-deadlines nil)
             (org-agenda-overriding-header
              "Stray tasks in org-roam notes: refile them out or close them (ADR 0003)")))
+          ;; what is in the shared folder is personal, whatever its tags
           ("W" "Work" tags-todo "-Personal/!-WAIT"
-           ((org-agenda-todo-ignore-scheduled t)
+           ((org-agenda-files
+             (seq-remove (lambda (f) (file-in-directory-p f my/shared-dir))
+                         org-agenda-files))
+            (org-agenda-todo-ignore-scheduled t)
             (org-agenda-skip-function #'my/agenda-skip-waiting)))
           ("P" "Personal" tags-todo "-Work/!-WAIT"
            ((org-agenda-todo-ignore-scheduled t)
@@ -1734,7 +1738,7 @@ Tests, again on the =A= agenda as it is defined above:
 *** asks under w, W and P
 Key =w= has the "Waiting" block of =A= and, until =WAIT= is gone, the =WAIT= items
 below it. Keys =W= and =P= leave out both, as neither is mine to do now; an ask for
-me stays in them.
+me stays in them. =W= does not read the files of the shared folder at all.
 #+name: skip-waiting
 #+begin_src emacs-lisp
   (defun my/agenda-skip-waiting ()

@@ -81,7 +81,8 @@ implemented are marked → ADR and listed under "Decided, pending implementation
 
 ** Engage
 - Context agendas =g*=, energy =E*=, people =p*=, =W= work / =P= personal
-  (both without =WAIT= and without an =ASK= that waits on someone else)
+  (both without =WAIT= and without an =ASK= that waits on someone else; =W= also
+  without the shared folder, whatever the tags)
 - org-pomodoro (=C-c p=) for focus blocks
 
 * Constraints (do not "fix")
