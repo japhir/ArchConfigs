@@ -824,7 +824,41 @@ Filter tasks by context (sorted by todo state)
           (tags priority-down todo-state-up category-keep)
           (search category-keep)))
   (org-agenda-custom-commands
-        '(("i" "Inbox"
+   (let* ((heads
+           '(todo "NEXT|TODO"
+             ((org-agenda-skip-function #'my/agenda-skip-no-head)
+              ;; org-boxes looks at the date; org's rule hides what is due today too
+              (org-agenda-todo-ignore-scheduled (not (fboundp 'org-boxes-head-p)))
+              (org-agenda-overriding-header
+               (if (fboundp 'org-boxes-head-p) "Next Actions" "Next Actions ?"))
+              ;; NEXT first: it was chosen
+              (org-agenda-sorting-strategy
+               '(todo-state-down priority-down category-keep)))))
+          (waiting
+           '((my/agenda-ask-block #'org-boxes-waiting-p
+                                  ((org-agenda-overriding-header "Waiting")))
+             (todo "WAIT"
+                   ((org-agenda-block-separator nil)
+                    (org-agenda-overriding-header "Tasks on hold")))))
+          ;; each item on its own date only
+          (dates
+           '((org-agenda-start-on-weekday nil)
+             (org-agenda-show-all-dates nil)
+             (org-agenda-use-time-grid nil)
+             (org-deadline-warning-days 0)
+             (org-scheduled-past-days 0)
+             (org-deadline-past-days 0)))
+          ;; a block with one empty line above it
+          (below
+           (lambda (block)
+             (pcase-let ((`(,type ,match ,settings) block))
+               `(,type ,match
+                 (,@settings
+                  (org-agenda-block-separator nil)
+                  (org-agenda-overriding-header
+                   (concat "\n" ,(cadr (assq 'org-agenda-overriding-header
+                                             settings))))))))))
+        `(("i" "Inbox"
            ((my/agenda-undecided-block nil)
             (my/agenda-unfiled-block nil)
             (tags "inbox"
@@ -900,21 +934,27 @@ Filter tasks by context (sorted by todo state)
                      (org-deadline-warning-days 0)))
             ;; last here, but it writes on top; see "inbox line"
             (my/agenda-inbox-line nil)))
-          ("n" "Next Actions" todo "NEXT|TODO"
-           ((org-agenda-skip-function #'my/agenda-skip-no-head)
-            ;; org-boxes looks at the date; org's rule hides what is due today too
-            (org-agenda-todo-ignore-scheduled (not (fboundp 'org-boxes-head-p)))
-            (org-agenda-overriding-header
-             (if (fboundp 'org-boxes-head-p) "Next Actions" "Next Actions ?"))
-            ;; NEXT first: it was chosen
-            (org-agenda-sorting-strategy
-             '(todo-state-down priority-down category-keep))))
-          ("w" "Waiting"
-           ((my/agenda-ask-block #'org-boxes-waiting-p
-                                 ((org-agenda-overriding-header "Waiting")))
-            (todo "WAIT"
-                  ((org-agenda-block-separator nil)
-                   (org-agenda-overriding-header "Tasks on hold")))))
+          ("n" "Next Actions" ,@heads)
+          ("w" "Waiting" ,waiting)
+          ;; the weekly sitting; see "getting current, once a week"
+          ("c" "Get current (weekly)"
+           ((agenda ""
+                    (,@dates
+                     (org-agenda-start-day "-14d")
+                     (org-agenda-span 14)
+                     (org-agenda-overriding-header "The last two weeks")))
+            ,@(mapcar below
+                      `((agenda ""
+                                (,@dates
+                                 (org-agenda-start-day "+0d")
+                                 (org-agenda-span 29)
+                                 (org-agenda-overriding-header
+                                  "Today and four weeks ahead")))
+                        ,heads
+                        ,@waiting
+                        (stuck ""
+                               ((org-agenda-overriding-header
+                                 "Stuck projects")))))))
           ;; ("s" "Someday/Maybe" todo "SOME")
           ;; TODO={^DONE} instead of -DONE: hyphenated keywords (DONE-ILJA)
           ;; cannot be written in a match string, and this covers all of them
@@ -972,7 +1012,7 @@ Filter tasks by context (sorted by todo state)
           ("pr" "Rens" tags-todo "Rens")
           ("pk" "Renske" tags-todo "Renske")
           ("pj" "Jonathan" tags-todo "Jonathan")
-          ("pf" "Frans" tags-todo "Frans")))
+          ("pf" "Frans" tags-todo "Frans"))))
 #+end_src
 *** stuck projects
 #+name: stuck-projects
