@@ -65,7 +65,8 @@ case "$TOOL" in
     # Counting greps only print numbers.
     READERS=$(printf '%s' "$REST" | sed -E 's/grep +-[a-zA-Z]*c[a-zA-Z]*//g')
     if printf '%s' "$READERS" | grep -qE '(^|[^a-zA-Z_-])(cat|head|tail|less|more|bat|sed|awk|rg|grep|emacs|emacsclient|python3?|perl|jq|strings|xxd|od|cp|rsync|tar|zip|base64|git|diff|sort|uniq|cut|tr)([^a-zA-Z_-]|$)'; then
-      deny "Bash command reads inside ~/org."
+      # The match is on the text, so a mention is refused like a read.
+      deny "Bash command reads inside ~/org, or names it beside a reader word. If it only mentions the folder (a note, a commit message), write 'the org folder' instead of the path and run it again."
     fi
     ;;
 esac
