@@ -1,7 +1,7 @@
 #+title: 0004 — SCHEDULED means "resurface on this date" only; calendar is the hard landscape
 
 * Status
-accepted
+accepted; amended 2026-12-29: key =n= shows a scheduled item from its date on
 
 * Decision
 
@@ -9,8 +9,18 @@ accepted
 then resurface it (a tickler date). It never means "I'd like to work on this
 around now." The hard landscape — things that genuinely must happen on a
 specific date — is carried only by =DEADLINE= and timed events in =gcal.org=.
-This is why =org-agenda-todo-ignore-scheduled= is =t=: scheduled-but-not-yet-due
-items are deliberately kept out of the next-actions lists until their date.
+
+So an item scheduled for a later day is kept out of the next actions until that
+day. Key =n= sets =org-agenda-todo-ignore-scheduled= to =nil=, and
+=org-boxes-head-p= leaves out what is scheduled for a later day; what is due
+today or overdue is listed. Without org-boxes the setting is =t= there too, and
+=n= lists only each =NEXT= with no scheduled date, with a question mark in its
+header.
+
+The global value of =org-agenda-todo-ignore-scheduled= is =t=. In a list built by
+state (the =WAIT= and =ASK= blocks, for one) it hides every scheduled item, also
+one due today or overdue. It does not reach the lists built by tag, such as the
+contexts, as =org-agenda-tags-todo-honor-ignore-options= is not set.
 
 * Why
 
@@ -19,15 +29,17 @@ agenda nags about, which erodes trust in the system — the cardinal GTD failure
 Reserving =SCHEDULED= for the tickler keeps the calendar a trustworthy hard
 landscape and the next-actions lists honest.
 
-=TICK= and =NEXT= + =SCHEDULED= are *not* equivalent: the =n= view filters on
-the =NEXT= keyword, so a =TICK= item never appears there regardless of any
-date, whereas =NEXT= is the active "do this now" state. =TICK= is a distinct
-parked state (review-this-later); =SCHEDULED= is the orthogonal mechanism that
-sets *when* something resurfaces.
+=TICK= and =NEXT= + =SCHEDULED= are *not* equivalent: the =n= view lists heads,
+each =NEXT= and each =TODO= that is in no =:prj:= project, so a =TICK= item never
+appears there regardless of any date, whereas =NEXT= is the active "do this now"
+state. =TICK= is a distinct parked state (review-this-later); =SCHEDULED= is the
+orthogonal mechanism that sets *when* something resurfaces.
 
 * Consequences
 
 - Items you "want to do soon" stay =NEXT= (chosen during review/engage), not
   =SCHEDULED= to a wished date.
-- =org-agenda-todo-ignore-scheduled t= must stay; flipping it would reintroduce
-  scheduled items into the todo lists and break the convention.
+- The global =org-agenda-todo-ignore-scheduled t= stays; flipping it would bring
+  items scheduled for a later day into the other lists built by state and break
+  the convention. A list of next actions turns it off only where something else
+  looks at the date, as key =n= does with =org-boxes-head-p=.
