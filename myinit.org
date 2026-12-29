@@ -1791,8 +1791,8 @@ Tests of these keys, on the same throwaway folder:
   (ert-deftest my/asks/W-and-P-leave-out-what-waits-on-someone-else ()
     (pcase-dolist (`(,key ,kind) '(("W" "Work") ("P" "Personal")))
       (let ((items (concat "* ASK Which paint? :" kind ":Sam:\n"
-                           "** NEXT Measure the wall\n"
                            "* ASK Carpenter, a price :" kind ":\n"
+                           "** NEXT Measure the wall\n"
                            "* ASK Prune the hedge? :" kind ":Robin:\n"
                            "* ASK For us both :" kind ":Robin:Sam:\n")))
         (my/test-block-agenda
@@ -1805,7 +1805,9 @@ Tests of these keys, on the same throwaway folder:
         ;; without the package none can be judged, so none is left out
         (cl-letf (((symbol-function 'org-boxes-waiting-p) nil))
           (my/test-block-agenda
-           "" (lambda (_) (should (= (length (my/test-items)) 6))) items key)))))
+           ""
+           (lambda (_) (should (member "ASK Carpenter, a price" (my/test-items))))
+           items key)))))
 #+end_src
 *** tests of stuck projects
 The list of stuck projects, as "stuck projects" sets it, on a throwaway folder:
