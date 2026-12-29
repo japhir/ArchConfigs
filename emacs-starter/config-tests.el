@@ -108,6 +108,105 @@ Each text is the one file of that folder."
   (dolist (face (mapcar #'cdr my/todo-faces))
     (should (facep face))))
 
+;;; Person tags
+
+(defun my/test-tags-after (key heading)
+  "The tags of HEADING, a line of text, once KEY is pressed in the tag menu."
+  (with-temp-buffer
+    (insert (my/test-after-key #'org-set-tags-command key heading))
+    (org-mode)
+    (goto-char (point-min))
+    (mapcar #'substring-no-properties (org-get-tags nil t))))
+
+(ert-deftest my/person-tags/the-keys-write-them-capitalised ()
+  (should (equal (my/test-tags-after ?r "* ASK Prune the hedge?") '("Robin")))
+  (should (equal (my/test-tags-after ?s "* ASK Which paint?") '("Sam"))))
+
+(ert-deftest my/person-tags/one-key-takes-the-place-of-the-other ()
+  (should (equal (my/test-tags-after ?s "* ASK Which paint? :Robin:") '("Sam")))
+  (should (equal (my/test-tags-after ?r "* ASK Which paint? :Sam:") '("Robin"))))
+
+(ert-deftest my/person-tags/my-day-leaves-out-what-is-my-partners-alone ()
+  (let ((items (concat "* NEXT Untagged\n* NEXT Mine :Robin:\n"
+                       "* NEXT Theirs :Sam:\n** NEXT Below theirs\n"
+                       "** NEXT Below theirs, mine :Robin:\n"
+                       "* NEXT Lowercase, no name :sam:\n"
+                       "* NEXT Holiday, to raise :@agenda:Sam:\n")))
+    (my/test-agenda
+     "d" items "* NEXT In my own folder :Sam:\n"
+     (lambda ()
+       (should (equal (my/test-block "Next actions")
+                      '("NEXT Untagged" "NEXT Mine" "NEXT Below theirs, mine"
+                        "NEXT Lowercase, no name" "NEXT Holiday, to raise"
+                        "NEXT In my own folder")))))
+    (my/test-agenda
+     "A" items ""
+     (lambda ()
+       (should (= (length (my/test-block "Next actions")) 7))))))
+
+;;; Asks
+
+(defconst my/test-asks
+  (concat "* ASK Prune the hedge? :Robin:\n* ASK Which paint? :Sam:\n"
+          "* ASK Carpenter, a price\n* WAIT Parcel\n* WAIT Theirs :Sam:\n"
+          "* TODO Garden :Sam:\n** ASK Passed back to me :Robin:\n"
+          "* TODO Shed :Robin:\n** ASK Passed on :Sam:\n** ASK Key to the shed?\n"
+          "* ASK Lowercase, no name :robin:\n"))
+
+(ert-deftest my/asks/each-shows-under-whose-move-it-is ()
+  (my/test-agenda
+   "d" my/test-asks ""
+   (lambda ()
+     (should (equal (my/test-headers)
+                    '("Asks for me" "Today" "Next actions" "Waiting for")))
+     (should (equal (my/test-block "Asks for me")
+                    '("ASK Prune the hedge?" "ASK Passed back to me"
+                      "ASK Key to the shed?")))
+     (should (equal (my/test-block "Waiting for")
+                    '("ASK Which paint?" "ASK Carpenter, a price" "WAIT Parcel"
+                      "ASK Passed on" "ASK Lowercase, no name")))))
+  ;; everyone's day differs in the tasks of my partner only
+  (my/test-agenda
+   "A" my/test-asks ""
+   (lambda ()
+     (should (= (length (my/test-block "Asks for me")) 3))
+     (should (member "WAIT Theirs" (my/test-block "Waiting for"))))))
+
+(ert-deftest my/asks/a-tag-of-the-whole-file-counts ()
+  (my/test-agenda
+   "d" "#+filetags: :Robin:\n* ASK Which paint?\n* ASK Passed on :Sam:\n" ""
+   (lambda ()
+     (should (equal (my/test-block "Asks for me") '("ASK Which paint?")))
+     (should (equal (my/test-block "Waiting for") '("ASK Passed on"))))))
+
+(ert-deftest my/asks/the-day-can-be-changed-right-after-opening ()
+  (my/test-agenda
+   "d" my/test-asks ""
+   (lambda ()
+     (my/agenda-day)
+     (let ((day (org-get-at-bol 'day)))
+       (call-interactively (key-binding "f"))
+       (should (equal (car (my/test-headers)) "Asks for me"))
+       (should-not (equal day (org-get-at-bol 'day)))))))
+
+(ert-deftest my/asks/the-habits-header-still-belongs-to-today ()
+  (let ((today (format-time-string "%Y-%m-%d %a")))
+    (my/test-agenda
+     "d" my/test-asks
+     (format "* TODO Stretch\nSCHEDULED: <%s .+1d>\n:PROPERTIES:\n:STYLE: habit\n:END:\n"
+             today)
+     (lambda ()
+       (should (equal (seq-take (my/test-headers) 3)
+                      '("Asks for me" "Today" "Habits")))
+       (goto-char (point-min))
+       (re-search-forward "^Today$")
+       (let ((series (org-get-at-bol 'org-series-cmd))
+             (type (org-get-at-bol 'org-agenda-type)))
+         (re-search-forward "^Habits$")
+         (should (eq type 'agenda))
+         (should (equal (org-get-at-bol 'org-agenda-type) type))
+         (should (equal (org-get-at-bol 'org-series-cmd) series)))))))
+
 ;;; The day views
 
 (ert-deftest my/day/without-asks-it-is-as-it-was ()
