@@ -975,6 +975,7 @@ Filter tasks by context (sorted by todo state)
 #+end_src
 *** capture templates
 customize capture templates
+ #+name: capture-templates
  #+begin_src emacs-lisp
    (org-capture-templates
     `(;("a" "Appointment" entry (file org-in-file)
@@ -1899,6 +1900,72 @@ The list of stuck projects, as "stuck projects" sets it, on a throwaway folder:
                             "* Cellar :prj:\n"))
                    '("Hedge" "Cellar"))))
 #+end_src
+*** tests of the capture templates
+The templates, as "capture templates" sets them, on a throwaway folder:
+#+begin_src emacs-lisp :tangle myinit-tests.el :noweb yes
+  (require 'org-capture)
+  <<created-property>>
+  <<created-after-capture>>
+
+  (defvar org-in-file)
+
+  (defvar my/test-capture-settings
+    '(
+      <<capture-templates>>
+      )
+    "The setting under \"capture templates\", as a (VARIABLE FORM) pair.")
+
+  (defun my/test-capture-templates ()
+    "The value this file gives `org-capture-templates'."
+    (eval (cadr (assq 'org-capture-templates my/test-capture-settings)) t))
+
+  (defun my/test-capture (key typed &optional then &rest answers)
+    "Capture with KEY, type TYPED where the cursor lands, and return the inbox.
+  The date and time in the text returned are a T. THEN is called with the
+  folder while it is there. ANSWERS are given to the prompts, in order."
+    (let* ((dir (make-temp-file "capture" t))
+           (org-in-file (expand-file-name "inbox.org" dir))
+           (my/me "robin")
+           (my/partner "sam")
+           (my/shared-dir (expand-file-name "both/" dir))
+           (my/shared-inbox (expand-file-name "inbox-both.org" my/shared-dir))
+           (org-todo-keywords (my/test-setting 'org-todo-keywords))
+           (org-capture-templates (my/test-capture-templates))
+           (org-capture-bookmark nil)
+           (org-capture-prepare-finalize-hook
+            '(zp/org-capture-set-created-property)))
+      (unwind-protect
+          (progn
+            (write-region "#+filetags: :inbox:\n* Seed catalogue\n" nil org-in-file)
+            (cl-letf (((symbol-function 'completing-read)
+                       (lambda (&rest _) (or (pop answers) (error "No answer")))))
+              (org-capture nil key))
+            (insert typed)
+            (org-capture-finalize)
+            (when then (funcall then dir))
+            (with-temp-buffer
+              (insert-file-contents org-in-file)
+              (replace-regexp-in-string "\\[[0-9]\\{4\\}-[^]]*\\]" "[T]"
+                                        (buffer-string))))
+        (when (get-file-buffer org-in-file)
+          (kill-buffer (get-file-buffer org-in-file)))
+        (delete-directory dir t))))
+
+  (ert-deftest my/capture/the-menu ()
+    (should (equal (mapcar (lambda (template) (seq-take template 2))
+                           (my/test-capture-templates))
+                   '(("t" "Todo") ("x" "simple") ("T" "Todo-nolink-tag")
+                     ("s" "Todo (shared)") ("R" "Recipe (shared)")
+                     ("m" "Email") ("w" "Website") ("r" "Weekly Review")
+                     ("d" "Daily Review") ("p" "Protocol")
+                     ("L" "Protocol Link") ("j" "Journal")))))
+
+  (ert-deftest my/capture/simple-adds-a-dated-heading-to-the-inbox ()
+    (should (equal (my/test-capture "x" "Call the plumber")
+                   (concat "#+filetags: :inbox:\n* Seed catalogue\n"
+                           "* Call the plumber\n"
+                           ":PROPERTIES:\n:CREATED:  [T]\n:END:\n"))))
+#+end_src
 *** shared tasks: hide what is Line's alone
 In the shared folder a task tagged =line= and not =ilja= is hers; it is skipped
 in every agenda through =org-agenda-skip-function-global= (set under
@@ -2726,6 +2793,7 @@ no area at all, which is the migration worklist. Live means the =j= match.
 #+end_src
 ** zaeph's CREATED and LAST_MODIFIED properties
 https://github.com/zaeph/.emacs.d/blob/master/lisp/zp-org.el#L140
+#+name: created-property
 #+begin_src emacs-lisp
   (defvar zp/org-created-property-name "CREATED"
       "The name of the org-mode property that stores the creation date of the entry")
@@ -2746,6 +2814,7 @@ https://github.com/zaeph/.emacs.d/blob/master/lisp/zp-org.el#L140
 #+end_src
 
 *** set it after capture
+#+name: created-after-capture
 #+begin_src emacs-lisp
   (defun zp/org-capture-set-created-property ()
     "Conditionally set the CREATED property on captured trees."
