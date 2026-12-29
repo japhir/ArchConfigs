@@ -52,6 +52,7 @@ Executable scripts deployed to `~/bin/`. Notable ones:
 - `block_distractions` / `unblock_distractions` — host-file based site blocking
 - `emacs-popup` — launch floating Emacs frame
 - `org-unlock` — ask the password, mount the encrypted org folder, start Nextcloud
+- `org-open` — print the admin checks, wait for Enter, start a Claude session that may read the open list (`agents/open-session.md`); test: `bash bin/test-org-open.sh bin/org-open`
 - `checkbatnotify.sh` — battery notification daemon
 
 ## Config format notes
