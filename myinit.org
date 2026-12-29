@@ -1739,6 +1739,34 @@ Tests, again on the =A= agenda as it is defined above:
                              (sort (my/org-files-under dir my/org-notes-dir)
                                    #'string<)))))
         (delete-directory dir t))))
+
+  (ert-deftest my/org-boxes/the-stale-rule-leaves-the-shared-folder-alone ()
+    (unless (featurep 'org-boxes) (ert-skip "No package in ~/org-boxes"))
+    (let* ((dir (file-name-as-directory (make-temp-file "org-boxes" t)))
+           (my/shared-dir (expand-file-name "both/" dir)))
+      (unwind-protect
+          (progn
+            ;; an open item with no date at all is old
+            (pcase-dolist (`(,file . ,item)
+                           '(("mine.org" . "Oil the gate")
+                             ("both/ours.org" . "Descale the kettle")
+                             ("both/sub/more.org" . "Hang the curtains")))
+              (make-directory (file-name-directory (expand-file-name file dir)) t)
+              (write-region (format "* TODO %s\n" item) nil
+                            (expand-file-name file dir)))
+            (let ((org-todo-keywords (my/test-setting 'org-todo-keywords))
+                  (org-boxes-open-states
+                   (my/test-setting 'org-boxes-open-states))
+                  (org-boxes-done-states
+                   (my/test-setting 'org-boxes-done-states))
+                  (org-boxes-folders (list dir))
+                  (org-boxes-stale-exclude-folders
+                   (my/test-setting 'org-boxes-stale-exclude-folders)))
+              (should (equal (mapcar (lambda (item) (plist-get item :heading))
+                                     (plist-get (org-boxes-mark-stale-preview)
+                                                :marked))
+                             '("Oil the gate")))))
+        (delete-directory dir t))))
 #+end_src
 *** asks under w, W and P
 Key =w= has the "Waiting" block of =A= and, until =WAIT= is gone, the =WAIT= items
