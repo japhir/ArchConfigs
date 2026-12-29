@@ -1,7 +1,8 @@
 #+title: 0004 — SCHEDULED means "resurface on this date" only; calendar is the hard landscape
 
 * Status
-accepted; amended 2026-12-29: key =n= shows a scheduled item from its date on
+accepted; amended 2026-12-29: key =n=, the asks and the =WAIT= items show a
+scheduled item from its date on
 
 * Decision
 
@@ -17,9 +18,14 @@ today or overdue is listed. Without org-boxes the setting is =t= there too, and
 =n= lists only each =NEXT= with no scheduled date, with a question mark in its
 header.
 
+The blocks "Asks for me", "Waiting" and "Tasks on hold" (keys =A=, =w= and =c=) set
+=org-agenda-todo-ignore-scheduled= to =future=: org itself then leaves out what is
+scheduled for a later day, and lists what is due today or overdue. This needs no
+org-boxes.
+
 The global value of =org-agenda-todo-ignore-scheduled= is =t=. In a list built by
-state (the =WAIT= and =ASK= blocks, for one) it hides every scheduled item, also
-one due today or overdue. It does not reach the lists built by tag, such as the
+state that does not set its own value it hides every scheduled item, also one
+due today or overdue. It does not reach the lists built by tag, such as the
 contexts, as =org-agenda-tags-todo-honor-ignore-options= is not set.
 
 * Why
@@ -41,5 +47,6 @@ orthogonal mechanism that sets *when* something resurfaces.
   =SCHEDULED= to a wished date.
 - The global =org-agenda-todo-ignore-scheduled t= stays; flipping it would bring
   items scheduled for a later day into the other lists built by state and break
-  the convention. A list of next actions turns it off only where something else
-  looks at the date, as key =n= does with =org-boxes-head-p=.
+  the convention. A list that shows items from their date on sets =future=, or
+  =nil= where something else looks at the date, as key =n= does with
+  =org-boxes-head-p=.
