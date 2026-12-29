@@ -48,7 +48,7 @@ moved there as tickets.
   WBSO export tags, not contexts.
 - Areas (ADR 0002): =org-areas-file= = =life.org=, areas = its =:area:=-tagged
   headings at any level; =C-c A= (=my/org-set-area=) stamps =CATEGORY=, the
-  whole subtree on a =:prj:=; =a= agenda (=my/org-agenda-areas=), one
+  whole subtree on a =:prj:=; =r= agenda (=my/org-agenda-areas=), one
   pre-scan (=my/gtd-live-projects=), NEGLECTED flags, a "no area" last block.
 - =daily_review.org= runs the =d= agenda; =bin/orggcalsync= + units installed.
 
@@ -58,7 +58,7 @@ on the block (or =M-x eval-buffer= on a copy). Tested 2026-09-26 against a
 synthetic fixture, not real data. Project detection uses local =:prj:= tags
 (=prj= is excluded from inheritance) and skips done projects, archived and
 commented trees. They walk =org-agenda-files=, so everything except =notes/=.
-The CATEGORY audit that used to be here is gone: the last block of the =a=
+The CATEGORY audit that used to be here is gone: the last block of the =r=
 agenda lists the same projects, live.
 
 ** project audit and keyword-less children
