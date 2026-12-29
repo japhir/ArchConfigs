@@ -824,7 +824,14 @@ Filter tasks by context (sorted by todo state)
           (tags priority-down todo-state-up category-keep)
           (search category-keep)))
   (org-agenda-custom-commands
-        '(("i" "Inbox" tags "inbox")
+        '(("i" "Inbox"
+           ((my/agenda-undecided-block nil)
+            (tags "inbox"
+                  ((org-agenda-skip-function
+                    (lambda ()
+                      (when (my/inbox-undecided-p) (org-entry-end-position))))
+                   (org-agenda-block-separator nil)
+                   (org-agenda-overriding-header "\nThe rest of the inbox")))))
           ("I" "Important"
            ((tags "PRIORITY=\"A\"/prj"
                   ((org-agenda-overriding-header "High-priority projects:")))
@@ -1279,8 +1286,75 @@ need the package in =~/org-boxes= and are skipped without it:
            (should (string-match-p "Overdue" (buffer-string))))))))
 #+end_src
 *** the inbox agenda
+Key =i= opens with the items that the inbox line counts, in a block of their own.
+Below it comes everything else tagged =inbox=: what has a state and is not filed
+yet, and what is kept to look up. org-boxes decides which is which, so the first
+block also has what an agenda leaves out by itself: a line typed above the first
+heading of an inbox file, a =COMMENT= heading, and an undecided item with my
+partner's name. Such a line can be visited, but it takes no state and cannot be
+refiled until it is a heading. Without the package every heading is in the second
+block, and the first has a question mark.
+#+name: inbox-agenda
+#+begin_src emacs-lisp
+  (defun my/inbox-undecided-p ()
+    "Non-nil when the item at point is one that the inbox line counts.
+  Nil when that cannot be judged, so that the item shows among the rest."
+    (condition-case err
+        (org-boxes-inbox-p)
+      (error (message "Inbox item not judged: %s" (error-message-string err))
+             nil)))
+
+  (defun my/inbox-loose-lines ()
+    "Agenda lines for the inbox items that are no heading."
+    (let (found)
+      (dolist (file (org-agenda-files nil 'ifmode))
+        (with-current-buffer (org-get-agenda-file-buffer file)
+          (save-excursion
+            (save-restriction
+              (if (eq (current-buffer) org-agenda-restrict)
+                  (narrow-to-region org-agenda-restrict-begin
+                                    org-agenda-restrict-end)
+                (widen))
+              (goto-char (point-min))
+              (while (not (or (eobp) (looking-at-p org-outline-regexp-bol)))
+                (when (my/inbox-undecided-p)
+                  (push (org-add-props
+                            (org-agenda-format-item
+                             "" (buffer-substring-no-properties
+                                 (line-beginning-position) (line-end-position))
+                             "" (org-get-category))
+                            nil
+                          ;; no `org-hd-marker': org then refuses to refile it
+                          'org-marker (org-agenda-new-marker (point))
+                          'face 'default 'mouse-face 'highlight
+                          'type "tagsmatch")
+                        found))
+                (forward-line))))))
+      (nreverse found)))
+
+  (defun my/agenda-undecided-block (_match)
+    "Add an agenda block of the items that the inbox line counts.
+  For `org-agenda-custom-commands'."
+    (let ((org-agenda-overriding-header
+           (if (fboundp 'org-boxes-inbox-p) "Not yet decided"
+             "Not yet decided ?"))
+          ;; the count leaves out neither of these
+          (org-agenda-skip-function-global nil)
+          (org-agenda-skip-comment-trees nil)
+          (org-agenda-skip-function
+           (lambda () (unless (my/inbox-undecided-p) (org-entry-end-position)))))
+      (org-tags-view nil "inbox")
+      (let ((lines (my/inbox-loose-lines))
+            (inhibit-read-only t))
+        (when lines
+          (goto-char (point-max))
+          (insert (org-agenda-finalize-entries lines 'tags) "\n")))))
+#+end_src
+
 Tests of key =i=, on the same throwaway folder:
 #+begin_src emacs-lisp :tangle myinit-tests.el :noweb yes
+  <<inbox-agenda>>
+
   (ert-deftest my/inbox-agenda/lists-every-heading-tagged-inbox-once ()
     (my/test-block-agenda
      (concat "* Seed catalogue\n** Its price\n* TODO Decided already\n"
