@@ -826,10 +826,12 @@ Filter tasks by context (sorted by todo state)
   (org-agenda-custom-commands
         '(("i" "Inbox"
            ((my/agenda-undecided-block nil)
+            (my/agenda-unfiled-block nil)
             (tags "inbox"
                   ((org-agenda-skip-function
                     (lambda ()
-                      (when (my/inbox-undecided-p) (org-entry-end-position))))
+                      (when (or (my/inbox-undecided-p) (my/inbox-unfiled-p))
+                        (org-entry-end-position))))
                    (org-agenda-block-separator nil)
                    (org-agenda-overriding-header "\nThe rest of the inbox")))))
           ("I" "Important"
@@ -1317,14 +1319,19 @@ need the package in =~/org-boxes= and are skipped without it:
            (should (string-match-p "Overdue" (buffer-string))))))))
 #+end_src
 *** the inbox agenda
-Key =i= opens with the items that the inbox line counts, in a block of their own.
-Below it comes everything else tagged =inbox=: what has a state and is not filed
-yet, and what is kept to look up. org-boxes decides which is which, so the first
-block also has what an agenda leaves out by itself: a line typed above the first
-heading of an inbox file, a =COMMENT= heading, and an undecided item with my
-partner's name. Such a line can be visited, but it takes no state and cannot be
-refiled until it is a heading. Without the package every heading is in the second
-block, and the first has a question mark.
+Key =i= has three blocks, in the order of the work. "Not yet decided" has the items
+that the inbox line counts. An item that gets a state there moves to "Decided, not
+filed", where all that is left to do is refile it. Last comes everything else
+tagged =inbox=: what is closed, what is kept to look up, and a heading with that
+tag in another file.
+
+org-boxes decides which is which, so the first block also has what an agenda
+leaves out by itself: a line typed above the first heading of an inbox file, a
+=COMMENT= heading, and an undecided item with my partner's name. Such a line can be
+visited, but it takes no state and cannot be refiled until it is a heading. The
+other two blocks leave out what is my partner's alone, as other agendas do.
+Without the package every heading is in the last block, the first has a question
+mark, and the middle one is not there.
 #+name: inbox-agenda
 #+begin_src emacs-lisp
   (defun my/inbox-undecided-p ()
@@ -1334,6 +1341,15 @@ block, and the first has a question mark.
         (org-boxes-inbox-p)
       (error (message "Inbox item not judged: %s" (error-message-string err))
              nil)))
+
+  (defun my/inbox-unfiled-p ()
+    "Non-nil when the item at point has an open state and is still to be filed.
+  Nil when that cannot be judged, so that the item shows among the rest."
+    (when (fboundp 'org-boxes-unfiled-p)
+      (condition-case err
+          (org-boxes-unfiled-p)
+        (error (message "Inbox item not judged: %s" (error-message-string err))
+               nil))))
 
   (defun my/inbox-loose-lines ()
     "Agenda lines for the inbox items that are no heading."
@@ -1380,6 +1396,16 @@ block, and the first has a question mark.
         (when lines
           (goto-char (point-max))
           (insert (org-agenda-finalize-entries lines 'tags) "\n")))))
+
+  (defun my/agenda-unfiled-block (_match)
+    "Add an agenda block of the inbox items that are decided and not filed.
+  Add nothing without the package. For `org-agenda-custom-commands'."
+    (when (fboundp 'org-boxes-unfiled-p)
+      (let ((org-agenda-overriding-header "\nDecided, not filed")
+            (org-agenda-block-separator nil)
+            (org-agenda-skip-function
+             (lambda () (unless (my/inbox-unfiled-p) (org-entry-end-position)))))
+        (org-tags-view nil "inbox"))))
 #+end_src
 
 Tests of key =i=, on the same throwaway folder:
