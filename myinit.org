@@ -899,7 +899,12 @@ Filter tasks by context (sorted by todo state)
             ;; last here, but it writes on top; see "inbox line"
             (my/agenda-inbox-line nil)))
           ("n" "Next Actions" todo "NEXT")
-          ("w" "Waiting" todo "WAIT")
+          ("w" "Waiting"
+           ((my/agenda-ask-block #'org-boxes-waiting-p
+                                 ((org-agenda-overriding-header "Waiting")))
+            (todo "WAIT"
+                  ((org-agenda-block-separator nil)
+                   (org-agenda-overriding-header "Tasks on hold")))))
           ;; ("s" "Someday/Maybe" todo "SOME")
           ;; TODO={^DONE} instead of -DONE: hyphenated keywords (DONE-ILJA)
           ;; cannot be written in a match string, and this covers all of them
@@ -924,9 +929,11 @@ Filter tasks by context (sorted by todo state)
             (org-agenda-overriding-header
              "Stray tasks in org-roam notes: refile them out or close them (ADR 0003)")))
           ("W" "Work" tags-todo "-Personal/!-WAIT"
-           ((org-agenda-todo-ignore-scheduled t)))
+           ((org-agenda-todo-ignore-scheduled t)
+            (org-agenda-skip-function #'my/agenda-skip-waiting)))
           ("P" "Personal" tags-todo "-Work/!-WAIT"
-           ((org-agenda-todo-ignore-scheduled t)))
+           ((org-agenda-todo-ignore-scheduled t)
+            (org-agenda-skip-function #'my/agenda-skip-waiting)))
           ("g" . "GTD contexts")
           ("gh" "Home" tags-todo "@home")
           ("gk" "Klusjes/Craft" tags-todo "@klusje")
@@ -1718,8 +1725,25 @@ Tests, again on the =A= agenda as it is defined above:
         (delete-directory dir t))))
 #+end_src
 *** asks under w, W and P
+Key =w= has the "Waiting" block of =A= and, until =WAIT= is gone, the =WAIT= items
+below it. Keys =W= and =P= leave out both, as neither is mine to do now; an ask for
+me stays in them.
+#+name: skip-waiting
+#+begin_src emacs-lisp
+  (defun my/agenda-skip-waiting ()
+    "Skip an ask that waits on someone else, but not the items below it.
+  For `org-agenda-skip-function'. An ask that cannot be judged is shown."
+    (condition-case err
+        (when (org-boxes-waiting-p (capitalize my/me))
+          (org-entry-end-position))
+      (error (message "Ask not judged: %s" (error-message-string err))
+             nil)))
+#+end_src
+
 Tests of these keys, on the same throwaway folder:
 #+begin_src emacs-lisp :tangle myinit-tests.el :noweb yes
+  <<skip-waiting>>
+
   (ert-deftest my/asks/w-lists-what-is-on-hold ()
     (my/test-block-agenda
      ""
