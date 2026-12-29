@@ -1195,14 +1195,15 @@ need the package in =~/org-boxes= and are skipped without it:
       )
     "The settings under \"agenda filters\", as (VARIABLE FORM) pairs.")
 
-  (defun my/test-block-agenda (inbox then &optional items)
+  (defun my/test-block-agenda (inbox then &optional items key)
     "Build the A agenda on a folder whose inbox holds INBOX, then call THEN.
   THEN runs in the agenda buffer, with the folder as its argument. ITEMS is
-  text for the one agenda file. The folder counts as shared, and `my/me' is
-  robin, `my/partner' sam."
+  text for the other agenda file. The folder counts as shared, and `my/me' is
+  robin, `my/partner' sam. With KEY, build the agenda on that key instead."
     (unless (featurep 'org-boxes) (ert-skip "No package in ~/org-boxes"))
     (let* ((dir (make-temp-file "inbox-line" t))
            (todo (expand-file-name "todo.org" dir))
+           (box (expand-file-name "inbox.org" dir))
            (my/me "robin")
            (my/partner "sam")
            (my/shared-dir dir)
@@ -1210,19 +1211,19 @@ need the package in =~/org-boxes= and are skipped without it:
            (org-agenda-skip-function-global #'my/agenda-skip-partner-only)
            (org-boxes-persons (my/test-setting 'org-boxes-persons))
            (org-boxes-folders (list dir))
-           (org-agenda-files (list todo))
+           (org-agenda-files (list todo box))
            (org-agenda-custom-commands
             (eval (cadr (assq 'org-agenda-custom-commands my/test-agenda-filters))
                   t)))
       (unwind-protect
           (progn
             (write-region (concat "* TODO [#A] Water the ferns\n" items) nil todo)
-            (write-region (concat "#+filetags: :inbox:\n" inbox) nil
-                          (expand-file-name "inbox.org" dir))
-            (org-agenda nil "A")
+            (write-region (concat "#+filetags: :inbox:\n" inbox) nil box)
+            (org-agenda nil (or key "A"))
             (with-current-buffer org-agenda-buffer-name
               (funcall then dir)))
-        (when (get-file-buffer todo) (kill-buffer (get-file-buffer todo)))
+        (dolist (file (list todo box))
+          (when (get-file-buffer file) (kill-buffer (get-file-buffer file))))
         (delete-directory dir t))))
 
   (defun my/test-agenda-top ()
@@ -1276,6 +1277,21 @@ need the package in =~/org-boxes= and are skipped without it:
                           '("Inbox: ?" "" "Important tasks without a date")))
            (should (string-match-p "Water the ferns" (buffer-string)))
            (should (string-match-p "Overdue" (buffer-string))))))))
+#+end_src
+*** the inbox agenda
+Tests of key =i=, on the same throwaway folder:
+#+begin_src emacs-lisp :tangle myinit-tests.el :noweb yes
+  (ert-deftest my/inbox-agenda/lists-every-heading-tagged-inbox-once ()
+    (my/test-block-agenda
+     (concat "* Seed catalogue\n** Its price\n* TODO Decided already\n"
+             "* DONE Paid\n* Manual of the drill :reference:\n")
+     (lambda (_)
+       (should (equal (sort (my/test-items) #'string<)
+                      '("DONE Paid" "Its price" "Loose end"
+                        "Manual of the drill" "Seed catalogue"
+                        "TODO Decided already"))))
+     "* Loose end :inbox:\n"
+     "i"))
 #+end_src
 *** less garbage collection during the A agenda
 Emacs frees memory each time a program has used up =gc-cons-threshold= bytes, and
@@ -1425,6 +1441,9 @@ Tests, again on the =A= agenda as it is defined above:
   <<ask-block>>
   <<hide-partner-only>>
 
+  (defconst my/test-item " +\\(?:todo\\|inbox\\): +\\(.*?\\)\\(?: +:.*:\\)?"
+    "A line of an agenda with an item of one of the two test files.")
+
   (defun my/test-block (header)
     "The items under HEADER in the current agenda, or `absent' without HEADER."
     (save-excursion
@@ -1432,10 +1451,19 @@ Tests, again on the =A= agenda as it is defined above:
       (if (not (re-search-forward (format "^%s\n" (regexp-quote header)) nil t))
           'absent
         (let (items)
-          (while (looking-at " +todo: +\\(.*?\\)\\(?: +:.*:\\)?\n")
+          (while (looking-at (concat my/test-item "\n"))
             (push (match-string-no-properties 1) items)
             (goto-char (match-end 0)))
           (nreverse items)))))
+
+  (defun my/test-items ()
+    "All items in the current agenda, whatever the block."
+    (let (items)
+      (save-excursion
+        (goto-char (point-min))
+        (while (re-search-forward (concat "^" my/test-item "$") nil t)
+          (push (match-string-no-properties 1) items)))
+      (nreverse items)))
 
   (ert-deftest my/asks/each-shows-under-whose-move-it-is ()
     (my/test-block-agenda
@@ -1547,6 +1575,31 @@ Tests, again on the =A= agenda as it is defined above:
                              (sort (my/org-files-under dir my/org-notes-dir)
                                    #'string<)))))
         (delete-directory dir t))))
+#+end_src
+*** asks under w, W and P
+Tests of these keys, on the same throwaway folder:
+#+begin_src emacs-lisp :tangle myinit-tests.el :noweb yes
+  (ert-deftest my/asks/w-lists-what-is-on-hold ()
+    (my/test-block-agenda
+     ""
+     (lambda (_) (should (member "WAIT Parcel" (my/test-items))))
+     "* WAIT Parcel\n* NEXT Shed\n" "w"))
+
+  (ert-deftest my/asks/W-and-P-list-my-moves-of-their-kind ()
+    (pcase-dolist (`(,key ,kind ,other) '(("W" "Work" "Personal")
+                                          ("P" "Personal" "Work")))
+      (my/test-block-agenda
+       ""
+       (lambda (_)
+         (should (equal (sort (my/test-items) #'string<)
+                        '("ASK Prune the hedge?" "NEXT Shed" "SOME Pond"
+                          "TICK Taxes" "TODO Of neither kind"
+                          "TODO [#A] Water the ferns"))))
+       (concat "* NEXT Shed :" kind ":\n* WAIT Parcel :" kind ":\n"
+               "* ASK Prune the hedge? :" kind ":Robin:\n"
+               "* TICK Taxes :" kind ":\n* SOME Pond :" kind ":\n"
+               "* TODO Of neither kind\n* TODO Of the other :" other ":\n")
+       key)))
 #+end_src
 *** tests of stuck projects
 The list of stuck projects, as "stuck projects" sets it, on a throwaway folder:
