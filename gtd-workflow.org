@@ -27,7 +27,7 @@ implemented are marked → ADR and listed under "Decided, pending implementation
 
 ** Clarify
 - Decision tree lives in =weekly_review.org=, run during the weekly review
-- Actionable? <2 min do now; delegate→=WAIT=; defer→tickler; project→ =:prj:=
+- Actionable? <2 min do now; delegate→=ASK=; defer→tickler; project→ =:prj:=
 - Non-actionable: trash / =TICK= / =SOME= / reference→org-roam
 
 ** Organize
