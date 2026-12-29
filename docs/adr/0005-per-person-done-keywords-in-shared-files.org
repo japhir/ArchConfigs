@@ -1,7 +1,7 @@
 #+title: 0005 — Who finished a shared task is recorded as a DONE-<NAME> keyword
 
 * Status
-accepted
+accepted; amended 2026-12-28: =ASK= joined the keyword set
 
 * Decision
 
@@ -29,8 +29,8 @@ most shared tasks are closed: on a phone.
 * Consequences
 
 - The shared keyword set is
-  =TODO NEXT WAIT(!/!) TICK SOME(!/!) | DONE-LINE DONE-ILJA DONE CANC= and must
-  be configured identically in both Emacsen, orgzly-revived and beorg. Adding a
+  =TODO NEXT ASK(!/!) WAIT(!/!) TICK SOME(!/!) | DONE-LINE DONE-ILJA DONE CANC=
+  and must be configured identically in both Emacsen, orgzly-revived and beorg. Adding a
   keyword means touching four configs.
 - Shared files carry no =#+TODO:= line: an in-file line would fix the fast
   keys for both machines, defeating the per-machine =d=/=D= mapping.

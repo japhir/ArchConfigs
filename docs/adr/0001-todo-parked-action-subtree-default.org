@@ -1,18 +1,18 @@
 #+title: 0001 — Add TODO parked state; subtree is the default project model
 
 * Status
-accepted
+accepted; amended 2026-12-28: =ASK= is a state too, and unsticks a project
 
 * Decision
 
 Add a plain =TODO= keyword to the front of the sequence, giving
-=TODO(t) NEXT(n) WAIT(w!/!) TICK(k) SOME(s!/!) | DONE(d) CANC(c)=. =TODO= takes
-the =t= fast-select key (matching org's default and Rougier); =TICK= moves from
+=TODO(t) NEXT(n) ASK(a!/!) WAIT(w!/!) TICK(k) SOME(s!/!) | DONE(d) CANC(c)=.
+=TODO= takes the =t= fast-select key (matching org's default and Rougier); =TICK= moves from
 =t= to =k= (ti**c**K) to free it. A project's actions are modelled as a
 subtree of headings by default: actions waiting their turn are =TODO= (parked,
 invisible to the =n= list), and exactly one is promoted to =NEXT=. Trivial
 projects may still use a plain =[ ]= checkbox checklist on the project heading
-instead. A =:prj:= with no =NEXT=/=WAIT=/=TICK= is stuck.
+instead. A =:prj:= with no =NEXT=/=ASK=/=WAIT=/=TICK= is stuck.
 
 * Why
 
@@ -26,8 +26,8 @@ Rougier =TODO= → =NEXT= promotion.
 
 * Consequences
 
-- =org-stuck-projects= keeps its trigger set =("NEXT" "WAIT" "TICK")= — it must
-  *not* include =TODO=, so a project carrying only =TODO= children correctly
+- =org-stuck-projects= keeps its trigger set =("NEXT" "ASK" "WAIT" "TICK")= — it
+  must *not* include =TODO=, so a project carrying only =TODO= children correctly
   reads as stuck (it has no defined next action).
 - The "exactly one =NEXT= per project" invariant is review discipline for now;
   a custom agenda to flag projects with zero or multiple =NEXT= can come later.

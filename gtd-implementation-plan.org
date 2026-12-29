@@ -27,12 +27,12 @@ moved there as tickets.
   open =C-c a=, build the touched view, confirm no error + expected items.
 
 * Already live (do not redo)
-- Keyword set =TODO NEXT WAIT TICK SOME | DONE-ILJA DONE-LINE DONE CANC= (ADR 0001, 0005).
+- Keyword set =TODO NEXT ASK WAIT TICK SOME | DONE-ILJA DONE-LINE DONE CANC= (ADR 0001, 0005).
 - Keyword faces recoloured from the active Modus palette on every theme switch
   (=** todo keyword faces from the Modus palette=); one alist =my/todo-faces=
   feeds both =org-todo-keyword-faces= and =org-modern-todo-faces=. The old
   per-keyword =defface= blocks and the defmacro idea are gone.
-- =org-stuck-projects= trigger set is =("NEXT" "WAIT" "TICK")= — no =TODO=,
+- =org-stuck-projects= trigger set is =("NEXT" "ASK" "WAIT" "TICK")= — no =TODO=,
   as ADR 0001 requires. Keep it that way.
 - Agenda files: every =.org= under =~/org= except =notes/=, rebuilt before each
   agenda (=my/org-agenda-files-refresh=). Never replace this with a curated list.

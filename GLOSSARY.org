@@ -18,6 +18,11 @@ waiting its turn behind the current Next Action. Keyword =TODO=. Invisible to
 the =n= (Next Actions) list by design; surfaced only inside its project.
 /Avoid/: backlog item, later.
 
+*** Ask
+A question or a request, kept once for both sides. Keyword =ASK=. The person tag
+on it says whose move it is; without one it waits on someone outside.
+/Avoid/: question, request (as a state name).
+
 *** Waiting
 An action handed off or blocked, pending something external (a person, a
 reply, a delivery). Keyword =WAIT=.
@@ -47,7 +52,7 @@ Any outcome that needs more than one action. Marked with the =:prj:= tag
 (not inherited) on a heading carrying =[/]=; identified by that tag plus its
 outline path. Its actions live either as a checkbox checklist (trivial
 projects) or as =TODO=/=NEXT= subtree headings (default). A project with no
-=NEXT=/=WAIT=/=TICK= is /stuck/.
+=NEXT=/=ASK=/=WAIT=/=TICK= is /stuck/.
 /Avoid/: epic, goal (a goal is a higher horizon, not a project).
 
 *** Area of Responsibility
@@ -89,7 +94,7 @@ shared system has its own, =inbox-iljline.org=, emptied by either of us.
 /Avoid/: todo list, queue.
 
 *** Stuck Project
-A =:prj:= with no actionable forward state (=NEXT=/=WAIT=/=TICK=). The weekly
+A =:prj:= with no actionable forward state (=NEXT=/=ASK=/=WAIT=/=TICK=). The weekly
 review must give every stuck project a Next Action or park/cancel it.
 
 *** Daily Note

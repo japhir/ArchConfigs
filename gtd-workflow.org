@@ -61,7 +61,9 @@ implemented are marked → ADR and listed under "Decided, pending implementation
 - *Daily pass* (capture template =d= → =daily_review.org=): the mid-week
   engine — empty =inbox.org= + =mobin.org=, sweep stray tasks out of
   =notes/daily/=, pick the day's =NEXT=s. Light; never duplicates the weekly.
-- Agendas: =A= block, =n= next, =w= waiting, =j= projects, =I= important, =#= stuck
+- Agendas: =A= block, =i= inbox, =n= next, =w= waiting, =j= projects, =I= important, =#= stuck
+- =i= opens with "Not yet decided", the items that =Inbox: N= counts; the rest
+  tagged =inbox= follows. =w= has the "Waiting" block of =A=, then the =WAIT= items
 - =A= opens with =Inbox: N=, the undecided items, above every block; no line when
   there are none, =Inbox: ?= when the count failed (reason in =*Messages*=)
 - =A= lists =ASK= items in two blocks, each absent when empty: "Asks for me"
@@ -79,6 +81,7 @@ implemented are marked → ADR and listed under "Decided, pending implementation
 
 ** Engage
 - Context agendas =g*=, energy =E*=, people =p*=, =W= work / =P= personal
+  (both without =WAIT= and without an =ASK= that waits on someone else)
 - org-pomodoro (=C-c p=) for focus blocks
 
 * Constraints (do not "fix")
