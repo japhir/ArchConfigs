@@ -86,8 +86,8 @@ folds or unfolds the whole file.
 
 ** Todo states
 A heading can carry a state. =C-c C-t= on a heading cycles through them:
-=TODO=, =NEXT=, =WAIT=, =TICK=, =SOME=, then the done states. Or press
-=C-c C-t= and then one letter: =t=, =n=, =w=, =k=, =s=; =d= marks it done by
+=TODO=, =NEXT=, =ASK=, =WAIT=, =TICK=, =SOME=, then the done states. Or press
+=C-c C-t= and then one letter: =t=, =n=, =a=, =w=, =k=, =s=; =d= marks it done by
 you, =D= done by your partner, =f= done by whoever, =c= cancelled.
 
 *** TODO Practice: mark this done
@@ -96,8 +96,8 @@ appears below it. Now press =C-c C-t w=: because =WAIT= logs when it starts,
 Emacs asks you for a note; type anything and press =C-c C-c= to finish it.
 
 ** Tags
-=C-c C-q= on a heading opens the tag picker. Press =l= or =i= to assign the
-task to one of us, =Enter= to confirm. No tag means "either of us".
+=C-c C-q= on a heading opens the tag picker. Press =l= or =i= to say whose move
+it is, =Line= or =Ilja=, =Enter= to confirm. No tag means "either of us".
 
 *** TODO Practice: tag this for yourself
 
@@ -128,11 +128,12 @@ These three keys are the daily loop.
 - =C-c c= :: *capture*: write a new task without leaving what you are doing.
   Press =t= for your own inbox or =s= for our shared inbox, type the task,
   press =C-c C-c= to file it (or =C-c C-k= to throw it away).
-- =C-c d= :: *your day*: today's scheduled tasks and deadlines, then today's
-  habits, then all =NEXT= actions, then everything you are waiting on. =q=
-  closes it. Inside the agenda: =t= changes the state of the task under the
-  point, =Enter= jumps to it in its file, =r= refreshes, =f= / =b= move a day
-  forward or back. =C-c a= shows the other views; =A= there is everyone's day.
+- =C-c d= :: *your day*: the asks for you, if there are any, then today's
+  scheduled tasks and deadlines, then today's habits, then all =NEXT= actions,
+  then everything you are waiting on. =q= closes it. Inside the agenda: =t=
+  changes the state of the task under the point, =Enter= jumps to it in its
+  file, =r= refreshes, =f= / =b= move a day forward or back. =C-c a= shows the
+  other views; =A= there is everyone's day.
 - =C-c C-w= :: *refile*: move the heading under the point to another place.
   Type part of a file or heading name, pick, =Enter=. This is how the inbox
   gets emptied into the real lists.
@@ -166,12 +167,17 @@ Two people, two phones, two computers, one folder of org files.
 
 - The shared folder holds the lists we both work from. Your own folder holds
   yours; the agenda shows both.
-- Whose task: tag it =line= or =ilja=. No tag means either of us. Your day
-  view hides tasks tagged only for the other person; everyone's day (=C-c a
-  A=) shows all.
+- Whose move: tag it =Line= or =Ilja=, with a capital. No tag means either of us.
+  Beside the tag =@agenda= the name says who to talk to about it. Your day view
+  hides tasks that are only the other person's move; everyone's day (=C-c a A=)
+  shows all.
 - Who did it: =DONE-LINE= or =DONE-ILJA= (=d= is you, =D= is the other), so
   we can see later who finished what. Plain =DONE= is fine when it does not
   matter.
+- A question or a request: =ASK=, with the tag of the one who has to answer. Your
+  day lists an =ASK= tagged =Line= under "Asks for me" and one tagged =Ilja= under
+  "Waiting for". Without a tag it waits on someone outside; say who in the
+  heading. To hand it back, change the tag.
 - Waiting on someone: =WAIT= records when you started waiting, so "how long
   has this been open?" has an answer.
 - Someday/maybe: =SOME= records when you parked it.

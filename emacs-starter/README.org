@@ -5,14 +5,15 @@ client of a shared org-mode todo system (phones: orgzly-revived and beorg;
 sync: WebDAV via the Nextcloud desktop client). Independent of =myinit.org=.
 Windows is the target; it also loads on Linux for testing.
 
-| File             | Role                                                         |
-|------------------+--------------------------------------------------------------|
-| =init.el=        | bootstrap: tangle+load =config.org=, plus =my/update-config= |
-| =config.org=     | the configuration, literate; the only file to edit           |
-| =welcome.org=    | the lessons, opened at startup until dismissed               |
-| =cheatsheet.org= | one page of keys; =cheatsheet.html= is its printable export  |
-| =emacs-open.cmd= | Explorer "Open with" target: routes to emacsclient/runemacs  |
-| =emacs-org.reg=  | optional: gives =.org= files an Emacs icon                   |
+| File              | Role                                                         |
+|-------------------+--------------------------------------------------------------|
+| =init.el=         | bootstrap: tangle+load =config.org=, plus =my/update-config= |
+| =config.org=      | the configuration, literate; the only file to edit           |
+| =welcome.org=     | the lessons, opened at startup until dismissed               |
+| =cheatsheet.org=  | one page of keys; =cheatsheet.html= is its printable export  |
+| =emacs-open.cmd=  | Explorer "Open with" target: routes to emacsclient/runemacs  |
+| =emacs-org.reg=   | optional: gives =.org= files an Emacs icon                   |
+| =config-tests.el= | tests of =config.org=; never copied to her machine           |
 
 * Setting up her Windows machine
 1. Install Emacs 30: in PowerShell, =winget install GNU.Emacs=. Done when
@@ -26,7 +27,7 @@ Windows is the target; it also loads on Linux for testing.
    "virtual files" off: Emacs opens every file for the agenda and needs them
    on disk, also offline. Done when both folders show their =.org= files in
    Explorer.
-3. Copy this directory's contents (not the directory) into
+3. Copy this directory's contents (not the directory, nor =config-tests.el=) into
    =C:\Users\<name>\AppData\Roaming\.emacs.d\=. Create the folder if missing.
    Paste =%APPDATA%\.emacs.d= in the Explorer address bar to get there.
 4. Open =config.org= and check the heading "where our files live": the sync
@@ -117,8 +118,9 @@ Names are literal in =config.org=, on purpose. Search and replace, in this
 order: =inbox-iljline.org= (shared inbox file), =iljline= (shared folder),
 then the two names in the "who is who" block, =line= and =ilja=, and the
 personal folder name =line= under "where our files live". The =DONE-<NAME>=
-keywords, tags and =CREATED_BY= follow from the two variables. Then set the
-same keyword set in every other client that edits the shared files.
+keywords, the tags (with a capital: =Line=, =Ilja=) and =CREATED_BY= follow from
+the two variables. Then set the same keyword set in every other client that
+edits the shared files.
 
 * Optional: Dutch spell checking
 Needs the =hunspell= program and an =nl_NL= dictionary on PATH. One way, in
@@ -136,10 +138,23 @@ own init directory:
   HOME=/tmp/starter-test emacs --init-directory /tmp/starter-test/.emacs.d
 #+end_src
 
+The tests of the states, the person tags and the day views load the whole
+config on a throwaway home of their own. From the root of this repo:
+#+begin_src sh
+  emacs --batch --init-directory /tmp/starter-test/.emacs.d \
+    -l emacs-starter/config-tests.el -f ert-run-tests-batch-and-exit
+#+end_src
+
 * Design notes
 - Two variables, =my/me= and =my/partner=, derive the =DONE-<NAME>= keywords,
   the person tags, =CREATED_BY=, and the agenda filter. Swap them and the
   same file is Ilja's side.
+- One capitalised tag per person says whose move an item is, in any state;
+  beside =@agenda= it says who to raise it with. A lowercase tag names nobody,
+  in either Emacs.
+- =ASK= is a question or request. "Asks for me" and "Waiting for" are two views
+  of it, told apart by the tag alone, so what is an ask for one of us is a wait
+  for the other. =WAIT= stays a state until =ASK= has replaced it everywhere.
 - The literate file is =config.org=, not =init.org=: =org-babel-load-file=
   tangles to a =.el= of the same name, and =init.el= is the bootstrap.
 - Per-person =DONE= states exist because neither phone app can run a hook on

@@ -21,7 +21,7 @@ With the cursor on the line of the task:
 |-----------+---------------------------------------------|
 | =C-c C-s= | the day to do it (schedule)                 |
 | =C-c C-d= | the day it must be finished (deadline)      |
-| =C-c C-q= | tags, whose task: =l= me, =i= partner       |
+| =C-c C-q= | tag whose move it is: =l= Line, =i= Ilja    |
 
 Picking the date: click the day in the calendar, or type =+1= (tomorrow) or =+7=
 (in a week) and =Enter=.
@@ -58,7 +58,7 @@ Picking the date: click the day in the calendar, or type =+1= (tomorrow) or =+7=
 |-------------+------------------------------------------|
 | =TAB=       | fold / unfold heading                    |
 | =Shift-TAB= | fold / unfold whole file                 |
-| =C-c C-t=   | todo state (then =t n w k s d D f c=)    |
+| =C-c C-t=   | todo state (then =t n a w k s d D f c=)  |
 | =C-c C-c=   | tick checkbox / finish note / "do it"    |
 | =C-c C-w=   | refile (move) heading                    |
 | =M-Up/Down= | move heading up / down                   |
@@ -71,12 +71,12 @@ Picking the date: click the day in the calendar, or type =+1= (tomorrow) or =+7=
 | =C-c c t= | capture to my inbox                    |
 | =C-c c s= | capture to shared inbox                |
 | =C-c C-c= | file the capture (=C-c C-k= discards)  |
-| =C-c d=   | my day                                 |
+| =C-c d=   | my day: asks for me, today, next, wait |
 | =C-c a A= | everyone's day                         |
 
 In the agenda: =t= change state, =Enter= go to task, =r= refresh, =f= / =b= next / previous day, =q= quit.
 
 * States
-=TODO= someday-ish · =NEXT= the next action · =WAIT= waiting on someone (logged)
-· =TICK= resurfaces on its date · =SOME= parked (logged) · =DONE-LINE= / =DONE-ILJA= /
-=DONE= finished · =CANC= cancelled
+=TODO= someday-ish · =NEXT= the next action · =ASK= a question, the tag says
+whose move (logged) · =WAIT= waiting on someone (logged) · =TICK= resurfaces on
+its date · =SOME= parked (logged) · =DONE-LINE= / =DONE-ILJA= / =DONE= finished · =CANC= cancelled
