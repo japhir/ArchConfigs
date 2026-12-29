@@ -1899,14 +1899,30 @@ Tests of key =n=, on the same throwaway folder:
               "* NEXT Earlier, chosen\n" (funcall day -3)
               "* TODO Earlier, loose\n" (funcall day -3))))
 
-  (ert-deftest my/heads/n-lists-each-NEXT-without-a-date ()
+  (ert-deftest my/heads/n-lists-the-heads ()
     (let ((org-agenda-todo-ignore-scheduled t)) ; as under "org-agenda"
       (my/test-block-agenda
        ""
        (lambda (_)
-         (should (equal (my/test-items)
-                        '("NEXT Sand the door" "NEXT Call the plumber"))))
+         (dotimes (_ 2)
+           (should (equal (my/test-items)
+                          '("NEXT Sand the door" "NEXT Call the plumber"
+                            "NEXT Today, chosen" "NEXT Earlier, chosen"
+                            "TODO [#A] Water the ferns" "TODO Descale the kettle"
+                            "TODO Today, loose" "TODO Earlier, loose")))
+           (should (equal (car (my/test-agenda-top)) "Next Actions"))
+           (org-agenda-redo)))
        (my/test-heads-items) "n")))
+
+  (ert-deftest my/heads/without-the-package-n-lists-each-NEXT-without-a-date ()
+    (let ((org-agenda-todo-ignore-scheduled t))
+      (cl-letf (((symbol-function 'org-boxes-head-p) nil))
+        (my/test-block-agenda
+         ""
+         (lambda (_)
+           (should (equal (my/test-items)
+                          '("NEXT Sand the door" "NEXT Call the plumber"))))
+         (my/test-heads-items) "n"))))
 #+end_src
 *** tests of stuck projects
 The list of stuck projects, as "stuck projects" sets it, on a throwaway folder:
