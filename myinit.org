@@ -2276,6 +2276,32 @@ Tests of key =c=, on the same throwaway folder:
          (should (string-match-p (format "[^\n]\n\n%s\n" (regexp-quote header))
                                  (buffer-string)))))))
 
+  (defun my/test-ask-blocks (items)
+    "What the keys A, w and c list of ITEMS as asks and on hold.
+  Return a list (ASKS-FOR-ME WAITING ON-HOLD) for each key, in that order."
+    (mapcar (lambda (key)
+              (let (blocks)
+                (my/test-current-agenda
+                 key
+                 (lambda ()
+                   (setq blocks (mapcar #'my/test-block
+                                        '("Asks for me" "Waiting" "Tasks on hold"))))
+                 items)
+                blocks))
+            '("A" "w" "c")))
+
+  (ert-deftest my/asks/A-w-and-c-list-each-ask-without-a-date ()
+    (let ((waiting '("ASK Which paint?" "ASK Carpenter, a price"))
+          (on-hold '("WAIT Parcel")))
+      (should (equal (my/test-ask-blocks
+                      (concat "* ASK Prune the hedge? :Robin:\n"
+                              "* ASK Which paint? :Sam:\n"
+                              "* ASK Carpenter, a price\n* WAIT Parcel\n"
+                              "* NEXT Shed\n* TICK Taxes\n"))
+                     `((("ASK Prune the hedge?") ,waiting ,on-hold)
+                       (absent ,waiting ,on-hold)
+                       (absent ,waiting ,on-hold))))))
+
   (defun my/test-current-days (kind repeat)
     "The days on which key c shows an item that repeats.
   KIND is what stands before its date, REPEAT its repeater. The date is ten days
