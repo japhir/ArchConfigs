@@ -1789,6 +1789,16 @@ Tests of these keys, on the same throwaway folder:
                         "TODO Lease" "TODO [#A] Water the ferns"))))
      "* NEXT Shed\n" "P" my/test-shared-items))
 
+  (ert-deftest my/shared/W-lists-nothing-of-the-shared-folder ()
+    (my/test-block-agenda
+     ""
+     (lambda (_)
+       (dotimes (_ 2)
+         (should (equal (sort (my/test-items) #'string<)
+                        '("NEXT Shed" "TODO [#A] Water the ferns")))
+         (org-agenda-redo)))
+     "* NEXT Shed\n" "W" my/test-shared-items))
+
   (ert-deftest my/asks/w-lists-what-the-A-agenda-lists-as-waiting ()
     (let ((items (concat "* ASK Prune the hedge? :Robin:\n* ASK Which paint? :Sam:\n"
                          "* ASK Carpenter, a price\n* WAIT Parcel\n"))
