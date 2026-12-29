@@ -2302,6 +2302,7 @@ is absent.
     :custom
     (org-boxes-folders '("~/org"))
     (org-boxes-exclude-folders (list my/org-notes-dir)) ; as the agenda does
+    (org-boxes-stale-exclude-folders (list my/shared-dir)) ; no fresh start for the household
     ;; capitalised, as person tags are; upcased they give the DONE-<NAME> states
     (org-boxes-persons (mapcar #'capitalize (list my/me my/partner)))
     ;; keep in step with `org-todo-keywords': a state missing here counts as none
