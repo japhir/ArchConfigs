@@ -1416,8 +1416,7 @@ Tests of key =i=, on the same throwaway folder:
                           "COMMENT Draft" "Its price" "Seed catalogue"
                           "Which paint"))))
        (should (equal (sort (my/test-block "The rest of the inbox") #'string<)
-                      '("DONE Paid" "Loose end" "Manual of the drill"
-                        "TODO Decided already")))
+                      '("DONE Paid" "Loose end" "Manual of the drill")))
        (let ((before (buffer-string)))
          (org-agenda-redo)
          (should (equal before (buffer-string)))))
@@ -1444,14 +1443,51 @@ Tests of key =i=, on the same throwaway folder:
        (lambda (_)
          (should (equal (sort (my/test-block "Not yet decided") #'string<)
                         '("A note below it" "Seed catalogue")))
+         (should (equal (sort (my/test-block "Decided, not filed") #'string<)
+                        '("ASK Carpenter, a price" "NEXT Order the felt"
+                          "SOME Learn the harp" "TODO Decided already")))
          (should (equal (sort (my/test-block "The rest of the inbox") #'string<)
-                        '("ASK Carpenter, a price" "CANC Sell the tent"
-                          "DONE Paid" "Manual of the drill"
-                          "NEXT Order the felt" "SOME Learn the harp"
-                          "TODO Decided already" "TODO Its last page"
-                          "TODO Loose end"))))
+                        '("CANC Sell the tent" "DONE Paid" "Manual of the drill"
+                          "TODO Its last page" "TODO Loose end")))
+         ;; the blocks in the order of work
+         (goto-char (point-min))
+         (dolist (header '("Not yet decided" "Decided, not filed"
+                           "The rest of the inbox"))
+           (should (re-search-forward (format "^%s$" header) nil t))))
        "* TODO Loose end :inbox:\n"
        "i")))
+
+  (ert-deftest my/inbox-agenda/a-refiled-item-is-in-no-block ()
+    (my/test-block-agenda
+     "* TODO Decided already\n* TODO Another\n"
+     (lambda (dir)
+       (should (equal (sort (my/test-block "Decided, not filed") #'string<)
+                      '("TODO Another" "TODO Decided already")))
+       (goto-char (point-min))
+       (re-search-forward "Decided already")
+       (org-agenda-refile nil (list "todo.org" (expand-file-name "todo.org" dir)
+                                    nil nil))
+       (dotimes (_ 2)                   ; at once, and in a new build
+         (should (equal (my/test-items) '("TODO Another")))
+         (org-agenda-redo))
+       (with-current-buffer (get-file-buffer (expand-file-name "todo.org" dir))
+         (should (string-match-p "TODO Decided already" (buffer-string)))
+         (set-buffer-modified-p nil))
+       (with-current-buffer (get-file-buffer (expand-file-name "inbox.org" dir))
+         (should-not (string-match-p "Decided already" (buffer-string)))
+         (set-buffer-modified-p nil)))
+     nil "i"))
+
+  (ert-deftest my/inbox-agenda/an-item-that-is-not-judged-is-among-the-rest ()
+    (cl-letf (((symbol-function 'org-boxes-unfiled-p)
+               (lambda () (error "Folder is locked"))))
+      (my/test-block-agenda
+       "* TODO Decided already\n"
+       (lambda (_)
+         (should (equal (my/test-block "Decided, not filed") nil))
+         (should (equal (my/test-block "The rest of the inbox")
+                        '("TODO Decided already"))))
+       nil "i")))
 
   (ert-deftest my/inbox-agenda/a-line-without-a-star-leads-to-its-place ()
     (my/test-block-agenda
@@ -1481,15 +1517,18 @@ Tests of key =i=, on the same throwaway folder:
      ""
      (lambda (_)
        (should (equal (my/test-block "Not yet decided") nil))
+       (should (equal (my/test-block "Decided, not filed") nil))
        (should (equal (my/test-block "The rest of the inbox") nil)))
      nil "i"))
 
   (ert-deftest my/inbox-agenda/without-the-package-lists-all-in-one-block ()
-    (cl-letf (((symbol-function 'org-boxes-inbox-p) nil))
+    (cl-letf (((symbol-function 'org-boxes-inbox-p) nil)
+              ((symbol-function 'org-boxes-unfiled-p) nil))
       (my/test-block-agenda
        "* Seed catalogue\n* TODO Decided already\n"
        (lambda (_)
          (should (equal (my/test-block "Not yet decided ?") nil))
+         (should (equal (my/test-block "Decided, not filed") 'absent))
          (should (equal (sort (my/test-block "The rest of the inbox") #'string<)
                         '("Seed catalogue" "TODO Decided already"))))
        nil "i")))
