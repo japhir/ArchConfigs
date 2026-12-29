@@ -1741,6 +1741,47 @@ Tests of these keys, on the same throwaway folder:
                "* TICK Taxes :" kind ":\n* SOME Pond :" kind ":\n"
                "* TODO Of neither kind\n* TODO Of the other :" other ":\n")
        key)))
+
+  (ert-deftest my/asks/w-lists-what-the-A-agenda-lists-as-waiting ()
+    (let ((items (concat "* ASK Prune the hedge? :Robin:\n* ASK Which paint? :Sam:\n"
+                         "* ASK Carpenter, a price\n* WAIT Parcel\n"))
+          in-a)
+      (my/test-block-agenda
+       "" (lambda (_) (setq in-a (my/test-block "Waiting"))) items)
+      (should (equal in-a '("ASK Which paint?" "ASK Carpenter, a price")))
+      (my/test-block-agenda
+       ""
+       (lambda (_)
+         (should (equal (my/test-block "Waiting") in-a))
+         (should (equal (my/test-block "Tasks on hold") '("WAIT Parcel")))
+         (should (equal (my/test-items) (append in-a '("WAIT Parcel")))))
+       items "w"))
+    ;; nothing is waited on: the list of what is on hold stands alone
+    (my/test-block-agenda
+     ""
+     (lambda (_)
+       (should (equal (car (my/test-agenda-top)) "Tasks on hold"))
+       (should (equal (my/test-items) '("WAIT Parcel"))))
+     "* WAIT Parcel\n* ASK Prune the hedge? :Robin:\n" "w"))
+
+  (ert-deftest my/asks/W-and-P-leave-out-what-waits-on-someone-else ()
+    (pcase-dolist (`(,key ,kind) '(("W" "Work") ("P" "Personal")))
+      (let ((items (concat "* ASK Which paint? :" kind ":Sam:\n"
+                           "** NEXT Measure the wall\n"
+                           "* ASK Carpenter, a price :" kind ":\n"
+                           "* ASK Prune the hedge? :" kind ":Robin:\n"
+                           "* ASK For us both :" kind ":Robin:Sam:\n")))
+        (my/test-block-agenda
+         ""
+         (lambda (_)
+           (should (equal (sort (my/test-items) #'string<)
+                          '("ASK For us both" "ASK Prune the hedge?"
+                            "NEXT Measure the wall" "TODO [#A] Water the ferns"))))
+         items key)
+        ;; without the package none can be judged, so none is left out
+        (cl-letf (((symbol-function 'org-boxes-waiting-p) nil))
+          (my/test-block-agenda
+           "" (lambda (_) (should (= (length (my/test-items)) 6))) items key)))))
 #+end_src
 *** tests of stuck projects
 The list of stuck projects, as "stuck projects" sets it, on a throwaway folder:
