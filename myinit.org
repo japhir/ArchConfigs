@@ -1955,6 +1955,7 @@ The templates, as "capture templates" sets them, on a throwaway folder:
     (should (equal (mapcar (lambda (template) (seq-take template 2))
                            (my/test-capture-templates))
                    '(("t" "Todo") ("x" "simple") ("T" "Todo-nolink-tag")
+                     ("a" "Ask (someone outside)")
                      ("s" "Todo (shared)") ("R" "Recipe (shared)")
                      ("m" "Email") ("w" "Website") ("r" "Weekly Review")
                      ("d" "Daily Review") ("p" "Protocol")
@@ -1965,6 +1966,26 @@ The templates, as "capture templates" sets them, on a throwaway folder:
                    (concat "#+filetags: :inbox:\n* Seed catalogue\n"
                            "* Call the plumber\n"
                            ":PROPERTIES:\n:CREATED:  [T]\n:END:\n"))))
+
+  (ert-deftest my/capture/an-ask-is-on-the-list-of-what-I-wait-on ()
+    (unless (featurep 'org-boxes) (ert-skip "No package in ~/org-boxes"))
+    (let* (waiting mine
+           (org-boxes-persons '("Robin" "Sam"))
+           (text (my/test-capture
+                  "a" "take the local one"
+                  (lambda (dir)
+                    (let ((org-boxes-folders (list dir)))
+                      (setq waiting (org-boxes-waiting "Robin")
+                            mine (org-boxes-asks-for "Robin"))))
+                  "Carpenter: a price for twelve posts")))
+      (should (equal text
+                     (concat "#+filetags: :inbox:\n* Seed catalogue\n"
+                             "* ASK Carpenter: a price for twelve posts\n"
+                             ":PROPERTIES:\n:CREATED:  [T]\n:END:\n"
+                             "default: take the local one\n")))
+      (should (equal (mapcar (lambda (ask) (plist-get ask :heading)) waiting)
+                     '("Carpenter: a price for twelve posts")))
+      (should-not mine)))
 #+end_src
 *** shared tasks: hide what is Line's alone
 In the shared folder a task tagged =line= and not =ilja= is hers; it is skipped
