@@ -898,7 +898,15 @@ Filter tasks by context (sorted by todo state)
                      (org-deadline-warning-days 0)))
             ;; last here, but it writes on top; see "inbox line"
             (my/agenda-inbox-line nil)))
-          ("n" "Next Actions" todo "NEXT")
+          ("n" "Next Actions" todo "NEXT|TODO"
+           ((org-agenda-skip-function #'my/agenda-skip-no-head)
+            ;; org-boxes looks at the date; org's rule hides what is due today too
+            (org-agenda-todo-ignore-scheduled (not (fboundp 'org-boxes-head-p)))
+            (org-agenda-overriding-header
+             (if (fboundp 'org-boxes-head-p) "Next Actions" "Next Actions ?"))
+            ;; NEXT first: it was chosen
+            (org-agenda-sorting-strategy
+             '(todo-state-down priority-down category-keep))))
           ("w" "Waiting"
            ((my/agenda-ask-block #'org-boxes-waiting-p
                                  ((org-agenda-overriding-header "Waiting")))
@@ -1880,8 +1888,26 @@ Tests of these keys, on the same throwaway folder:
            items key "")))))
 #+end_src
 *** next actions
+Key =n= lists the heads, what can be done next: each =NEXT=, and each =TODO= that is
+in no project, as nobody will promote that one to =NEXT=. What is scheduled for a
+later day comes on that day. =NEXT= stands first, as it was chosen. org-boxes
+decides what is a head. Without the package =n= lists each =NEXT= that has no
+scheduled date, with a question mark on top.
+#+name: skip-no-head
+#+begin_src emacs-lisp
+  (defun my/agenda-skip-no-head ()
+    "Skip an item that is no head, but not the items below it.
+  For `org-agenda-skip-function'. Without the package only a NEXT is a head."
+    (unless (if (fboundp 'org-boxes-head-p)
+                (org-boxes-head-p)
+              (equal (org-get-todo-state) "NEXT"))
+      (org-entry-end-position)))
+#+end_src
+
 Tests of key =n=, on the same throwaway folder:
 #+begin_src emacs-lisp :tangle myinit-tests.el :noweb yes
+  <<skip-no-head>>
+
   (defun my/test-heads-items ()
     "Items for key n, in a project and outside one, with dates around today."
     (let ((day (lambda (days)
@@ -1900,7 +1926,10 @@ Tests of key =n=, on the same throwaway folder:
               "* TODO Earlier, loose\n" (funcall day -3))))
 
   (ert-deftest my/heads/n-lists-the-heads ()
-    (let ((org-agenda-todo-ignore-scheduled t)) ; as under "org-agenda"
+    (let ((org-agenda-todo-ignore-scheduled t) ; as under "org-agenda"
+          (org-agenda-sorting-strategy
+           (eval (cadr (assq 'org-agenda-sorting-strategy my/test-agenda-filters))
+                 t)))
       (my/test-block-agenda
        ""
        (lambda (_)
@@ -1921,7 +1950,8 @@ Tests of key =n=, on the same throwaway folder:
          ""
          (lambda (_)
            (should (equal (my/test-items)
-                          '("NEXT Sand the door" "NEXT Call the plumber"))))
+                          '("NEXT Sand the door" "NEXT Call the plumber")))
+           (should (equal (car (my/test-agenda-top)) "Next Actions ?")))
          (my/test-heads-items) "n"))))
 #+end_src
 *** tests of stuck projects
