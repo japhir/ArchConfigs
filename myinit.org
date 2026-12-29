@@ -1209,23 +1209,27 @@ need the package in =~/org-boxes= and are skipped without it:
       )
     "The settings under \"agenda filters\", as (VARIABLE FORM) pairs.")
 
-  (defun my/test-block-agenda (inbox then &optional items key)
+  (defun my/test-block-agenda (inbox then &optional items key shared)
     "Build the A agenda on a folder whose inbox holds INBOX, then call THEN.
   THEN runs in the agenda buffer, with the folder as its argument. ITEMS is
   text for the other agenda file. The folder counts as shared, and `my/me' is
-  robin, `my/partner' sam. With KEY, build the agenda on that key instead."
+  robin, `my/partner' sam. With KEY, build the agenda on that key instead.
+  With SHARED, only a folder inside it is shared, with SHARED as the text of
+  its one file."
     (unless (featurep 'org-boxes) (ert-skip "No package in ~/org-boxes"))
     (let* ((dir (make-temp-file "inbox-line" t))
            (todo (expand-file-name "todo.org" dir))
            (box (expand-file-name "inbox.org" dir))
+           (both (expand-file-name "both/todo.org" dir))
+           (files (append (list todo box) (and shared (list both))))
            (my/me "robin")
            (my/partner "sam")
-           (my/shared-dir dir)
+           (my/shared-dir (if shared (file-name-directory both) dir))
            (org-todo-keywords (my/test-setting 'org-todo-keywords))
            (org-agenda-skip-function-global #'my/agenda-skip-partner-only)
            (org-boxes-persons (my/test-setting 'org-boxes-persons))
            (org-boxes-folders (list dir))
-           (org-agenda-files (list todo box))
+           (org-agenda-files files)
            (org-agenda-custom-commands
             (eval (cadr (assq 'org-agenda-custom-commands my/test-agenda-filters))
                   t)))
@@ -1233,10 +1237,13 @@ need the package in =~/org-boxes= and are skipped without it:
           (progn
             (write-region (concat "* TODO [#A] Water the ferns\n" items) nil todo)
             (write-region (concat "#+filetags: :inbox:\n" inbox) nil box)
+            (when shared
+              (make-directory my/shared-dir)
+              (write-region shared nil both))
             (org-agenda nil (or key "A"))
             (with-current-buffer org-agenda-buffer-name
               (funcall then dir)))
-        (dolist (file (list todo box))
+        (dolist (file files)
           (when (get-file-buffer file) (kill-buffer (get-file-buffer file))))
         (delete-directory dir t))))
 
@@ -1764,7 +1771,23 @@ Tests of these keys, on the same throwaway folder:
                "* ASK Prune the hedge? :" kind ":Robin:\n"
                "* TICK Taxes :" kind ":\n* SOME Pond :" kind ":\n"
                "* TODO Of neither kind\n* TODO Of the other :" other ":\n")
-       key)))
+       key "")))
+
+  (defconst my/test-shared-items
+    (concat "* TODO Descale the kettle\n* NEXT Desk for two :Work:\n"
+            "* TODO Balcony chair :Personal:\n* ASK Which curtains? :Robin:\n"
+            "* TODO Lease\n** NEXT Read the lease\n")
+    "Items for a file in the shared folder.")
+
+  (ert-deftest my/shared/P-lists-the-shared-folder-too ()
+    (my/test-block-agenda
+     ""
+     (lambda (_)
+       (should (equal (sort (my/test-items) #'string<)
+                      '("ASK Which curtains?" "NEXT Read the lease" "NEXT Shed"
+                        "TODO Balcony chair" "TODO Descale the kettle"
+                        "TODO Lease" "TODO [#A] Water the ferns"))))
+     "* NEXT Shed\n" "P" my/test-shared-items))
 
   (ert-deftest my/asks/w-lists-what-the-A-agenda-lists-as-waiting ()
     (let ((items (concat "* ASK Prune the hedge? :Robin:\n* ASK Which paint? :Sam:\n"
@@ -1801,13 +1824,13 @@ Tests of these keys, on the same throwaway folder:
            (should (equal (sort (my/test-items) #'string<)
                           '("ASK For us both" "ASK Prune the hedge?"
                             "NEXT Measure the wall" "TODO [#A] Water the ferns"))))
-         items key)
+         items key "")
         ;; without the package none can be judged, so none is left out
         (cl-letf (((symbol-function 'org-boxes-waiting-p) nil))
           (my/test-block-agenda
            ""
            (lambda (_) (should (member "ASK Carpenter, a price" (my/test-items))))
-           items key)))))
+           items key "")))))
 #+end_src
 *** tests of stuck projects
 The list of stuck projects, as "stuck projects" sets it, on a throwaway folder:
