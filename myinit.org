@@ -2302,6 +2302,30 @@ Tests of key =c=, on the same throwaway folder:
                        (absent ,waiting ,on-hold)
                        (absent ,waiting ,on-hold))))))
 
+  (defun my/test-dated-asks ()
+    "An ask for me, one that I wait on and a WAIT, on each of a few dates."
+    (mapconcat
+     (pcase-lambda (`(,name ,days ,rest))
+       (let ((date (format-time-string "SCHEDULED: <%Y-%m-%d %a"
+                                       (time-add nil (days-to-time days)))))
+         (concat "* ASK Mine, " name " :Robin:\n" date rest ">\n"
+                 "* ASK Theirs, " name " :Sam:\n" date rest ">\n"
+                 "* WAIT Parcel, " name "\n" date rest ">\n")))
+     '(("tomorrow" 1 "") ("later" 9 "") ("today" 0 "")
+       ("tonight" 0 " 23:59") ("earlier" -3 "") ("weekly" -3 " +1w"))
+     ""))
+
+  (ert-deftest my/asks/A-w-and-c-list-a-scheduled-ask-from-its-date-on ()
+    (let* ((shown (lambda (what)
+                    (mapcar (lambda (name) (concat what ", " name))
+                            '("today" "tonight" "earlier" "weekly"))))
+           (waiting (funcall shown "ASK Theirs"))
+           (on-hold (funcall shown "WAIT Parcel")))
+      (should (equal (my/test-ask-blocks (my/test-dated-asks))
+                     `((,(funcall shown "ASK Mine") ,waiting ,on-hold)
+                       (absent ,waiting ,on-hold)
+                       (absent ,waiting ,on-hold))))))
+
   (defun my/test-current-days (kind repeat)
     "The days on which key c shows an item that repeats.
   KIND is what stands before its date, REPEAT its repeater. The date is ten days
